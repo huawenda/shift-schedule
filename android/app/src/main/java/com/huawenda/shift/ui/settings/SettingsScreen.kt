@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -84,7 +83,7 @@ fun SettingsScreen(
     val barInset = floatingBottomBarInset()
 
     Box(Modifier.fillMaxSize().background(OriginTheme.colors.canvas)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
             WebTopBar(
                 monthKey = monthKey,
                 atCurrentMonth = com.huawenda.shift.domain.period.Periods.compareMonth(
@@ -329,7 +328,7 @@ private fun ProfileTab(roster: Roster, vm: AppViewModel, toast: (String) -> Unit
         WebCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("昼夜", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-                Text("版本 1.0.0", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = c.textSecondary)
+                Text("版本 1.0.1", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = c.textSecondary)
                 Text("本应用使用 vivo Sans 字体", style = MaterialTheme.typography.labelSmall, color = c.textTertiary)
             }
         }

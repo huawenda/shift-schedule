@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -247,7 +246,7 @@ fun MatrixScreen(
     // 关闭矩阵网格滑动到边界时的回弹 / 拉伸动效
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
     Box(Modifier.fillMaxSize().background(c.canvas)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize()) {
             WebTopBar(
                 monthKey = monthKey,
                 atCurrentMonth = Periods.compareMonth(monthKey, Periods.currentMonthKey()) == 0,

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -93,7 +94,8 @@ fun WebTopBar(
     modifier: Modifier = Modifier,
 ) {
     val c = OriginTheme.colors
-    Column(modifier.fillMaxWidth().background(c.surface)) {
+    // 顶栏白色背景向上延伸到状态栏区域，状态栏与应用顶栏同色
+    Column(modifier.fillMaxWidth().background(c.surface).statusBarsPadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
