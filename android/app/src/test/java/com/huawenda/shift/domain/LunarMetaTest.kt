@@ -22,7 +22,7 @@ class LunarMetaTest {
     }
 
     @Test
-    fun `逐日对拍 Web 端 2025-2036 农历标签`() {
+    fun `逐日对拍 2025-2036 农历标签`() {
         val rows = loadFixture()
         assertEquals(4383, rows.size)
         var mismatch = 0

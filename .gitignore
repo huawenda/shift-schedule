@@ -1,43 +1,10 @@
-# 依赖与包管理器缓存
-node_modules/
-.pnpm-store/
-.swc/
-
-# 构建产物：dist 是静态版，dist-tauri 是桌面壳的前端产物
-dist/
-dist-tauri/
-**/build/
-
-# 桌面壳的 Rust 编译产物（数 GB），.gitignore 已写在 desktop/src-tauri/ 内，这里再兜一层
-desktop/src-tauri/target/
-desktop/src-tauri/gen/schemas/
-
-# 交付包：绿色版 exe 与可直接分发的 zip，几十 MB，不入库
-dist-package/
-*.zip
-
-# 截图/回归产物。design/screenshots/ 是产品展示图，要跟着源码入库，只忽略根目录的临时截图
-/screenshots/
-/shots-daily/
-/shots-check/
-.tmp-shots/
-
-# 本机开发环境与证书，不入库
+# 本机环境与系统文件，不入库
 .env
 .env.local
-certs/
 .DS_Store
 
 # 工具链本地缓存目录，不入库
 .workbuddy/
 
-# shadcn/ui 学习沙盒：独立的示例工程（有自己的 package.json / vite 配置），
-# 只用来对照组件源码与默认样式，不属于产品代码，也不参与构建。
-shadcn-lab/
-
 # 日志
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*

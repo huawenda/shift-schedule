@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/** 把 JSON 树转成普通 Map/List/String/Double/Boolean/null，便于按 TS 的 unknown 方式做归一化。 */
+/** 把 JSON 树转成普通 Map/List/String/Double/Boolean/null，便于做宽松归一化。 */
 fun JsonElement.toPlain(): Any? = when (this) {
     is JsonNull -> null
     is JsonPrimitive -> when {

@@ -1,6 +1,6 @@
 package com.huawenda.shift.domain.model
 
-/** 六种班次（固定语义，不提供增删改），与 Web 端 shifts.ts 一一对应。 */
+/** 六种班次（固定语义，不提供增删改）。 */
 enum class ShiftType(
     val label: String,
     val short: String,

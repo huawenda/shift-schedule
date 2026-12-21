@@ -5,7 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * 语义色：与 Web 端 `src/styles/tokens.scss` 对齐（shadcn 观感 + 深青数据块）。
+ * 语义色（shadcn 观感 + 深青数据块），规范见 `docs/android-ui-design.md` §2.1。
  * 浅 / 深两套独立取值，不做机械反相。
  */
 @Immutable

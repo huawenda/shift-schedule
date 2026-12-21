@@ -27,7 +27,7 @@ private fun style(size: Int, line: Int, weight: FontWeight, tabular: Boolean = t
     ).let { if (tabular) it + tnum else it }
 
 /**
- * 字阶与 Web 端 tokens.scss 对齐：页面标题 26 / 分区 17 / 控件 13–14 / 标签 11–12 / 角标 10。
+ * 字阶：页面标题 26 / 分区 17 / 控件 13–14 / 标签 11–12 / 角标 10。
  * 默认所有字阶带 `tnum`（等宽数字），避免金额、计时、天数、日期在数字变化时抖动。
  */
 val OriginTypography = Typography(

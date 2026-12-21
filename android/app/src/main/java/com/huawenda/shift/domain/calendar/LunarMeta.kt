@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.util.Base64
 
 /**
- * 日历格子 / 值班牌上的农历副标签（对齐 Web 端 `calendarMeta.ts`）：
+ * 日历格子 / 值班牌上的农历副标签：
  * 节日 > 节气 > 农历日；「初一」在格子里换成月份名。
  */
 data class CalendarMeta(

@@ -7,7 +7,7 @@ import com.huawenda.shift.domain.model.ShiftType
 /** 一对前景 / 背景语义色（班次色块、便笺、角标共用）。 */
 data class ShiftTone(val bg: Color, val ink: Color)
 
-/** 班次六色：与 Web `tokens.scss` 的 --shift-*-bg / --shift-*-ink 完全一致。 */
+/** 班次六色：底色 / 墨色两组，浅深各一套，规范见 `docs/android-ui-design.md` §2.1。 */
 @Composable
 fun shiftTone(shift: ShiftType): ShiftTone {
     val dark = OriginTheme.colors == DarkColors

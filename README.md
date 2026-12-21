@@ -35,7 +35,7 @@ cd android
 ```
 
 - 包名 `com.huawenda.shift`，minSdk 26，compileSdk / targetSdk 36。
-- 单测在 `android/app/src/test/java/com/huawenda/shift/`；`android/tools/gen-lunar-data.mjs` 从 `lunar-javascript` 生成 1900–2100 农历数据。
+- 单测在 `android/app/src/test/java/com/huawenda/shift/`；`android/tools/gen-lunar-data.mjs` 是可选的农历数据生成工具（1900–2100），需临时 `npm install --no-save lunar-javascript`，不参与 Gradle 构建。
 
 ## 文档
 

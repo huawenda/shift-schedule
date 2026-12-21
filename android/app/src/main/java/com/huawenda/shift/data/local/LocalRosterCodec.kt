@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 本地持久化格式：与 Web 端 localStorage 里整套 Roster 同构（备份 roster 字段 + updatedAt）。
+ * 本地持久化格式：整份 Roster 以单键 JSON 保存（备份 roster 字段 + updatedAt）。
  * 读回时一律走 normalizeRosterDetailed，绝不抛异常。
  */
 object LocalRosterCodec {

@@ -83,7 +83,7 @@ object BackupCodec {
         if (o.leaveDuration == LeaveDuration.HALF) put("leaveDuration", o.leaveDuration.value)
     }
 
-    /** 备份文本：与 Web 端 backupText 同构（2 空格缩进） */
+    /** 备份文本：2 空格缩进的 JSON */
     fun backupText(roster: Roster, exportedAt: String = nowIso()): String =
         pretty.encodeToString(JsonObject.serializer(), createBackupJson(roster, exportedAt))
 

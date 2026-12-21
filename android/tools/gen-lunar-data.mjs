@@ -1,10 +1,9 @@
 /**
  * 生成 Android 端农历查表数据与对拍夹具。
  *
- * 数据源：仓库根目录的 lunar-javascript（与 Web 端 calendarMeta.ts 同一个库），
- * 保证 Android 纯 Kotlin 实现与 Web 端结果逐字一致。
- *
- * 用法（仓库根目录）：node android/tools/gen-lunar-data.mjs
+ * 数据源：npm 包 lunar-javascript（可选的一次性生成工具，不参与 Gradle 构建）。
+ * 准备：在仓库根目录临时安装依赖 `npm install --no-save lunar-javascript`（需 Node 18+）。
+ * 用法：`node android/tools/gen-lunar-data.mjs`
  *
  * 产出：
  *  - android/app/src/main/java/com/huawenda/shift/domain/calendar/LunarData.kt
@@ -146,7 +145,7 @@ const ktPath = path.join(ROOT, 'android/app/src/main/java/com/huawenda/shift/dom
 fs.mkdirSync(path.dirname(ktPath), { recursive: true })
 fs.writeFileSync(ktPath, kt, 'utf8')
 
-// ── 4. 写对拍夹具（与 Web calendarMeta.ts 完全同一段逻辑） ────
+// ── 4. 写对拍夹具（逐日农历标签基准） ────────────────────────
 function formatFestival(festival) {
   return festival.endsWith('节') && festival.length === 3 ? festival.slice(0, -1) : festival
 }

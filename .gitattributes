@@ -1,3 +1,3 @@
-# Windows 批处理必须是 CRLF 行尾：纯 LF 下 goto / 标签定位会失效
+# Windows 批处理必须是 CRLF 行尾（含 Gradle Wrapper 的 android/gradlew.bat）
 *.bat  eol=crlf
 *.cmd  eol=crlf

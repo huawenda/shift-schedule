@@ -3,7 +3,7 @@ package com.huawenda.shift.ui.theme
 import androidx.compose.ui.unit.dp
 
 /**
- * 尺寸 Token：与 Web 端移动端（<640px）的 tokens.scss 对齐。
+ * 尺寸 Token：手机竖屏单列基准（411dp 宽，布局规范见 `docs/android-layout.md`）。
  * 间距阶梯 4 / 8 / 12 / 16 / 24 / 32；圆角 3 / 4 / 6 / 10 / 12 / 16 / 胶囊。
  */
 object OriginDimens {

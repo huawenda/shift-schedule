@@ -78,7 +78,7 @@ import com.huawenda.shift.ui.theme.OriginTheme
 import com.huawenda.shift.ui.theme.shiftTone
 
 // ─────────────────────────────────────────────────────────────
-// 与 Web 移动端（src/styles）对齐的布局组件
+// 页面骨架与通用布局组件
 // ─────────────────────────────────────────────────────────────
 
 /** 顶栏（Web TopBar）：月份胶囊（‹ 月份 › 回到本月）+ 右侧主题切换。 */
