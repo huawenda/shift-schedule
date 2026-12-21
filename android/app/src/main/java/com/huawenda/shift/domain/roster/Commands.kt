@@ -8,6 +8,10 @@ import com.huawenda.shift.domain.rules.LeaveRules
 import com.huawenda.shift.domain.rules.OvertimeRules
 import kotlin.random.Random
 
+data class AddMemberResult(val roster: Roster, val errors: List<String> = emptyList()) {
+    val ok: Boolean get() = errors.isEmpty()
+}
+
 data class RemoveMemberResult(val roster: Roster, val removedOverrides: Int)
 
 data class RemoveGroupResult(
@@ -107,6 +111,72 @@ object RosterCommands {
 
     // ------------------------------------------------------------ 成员
 
+    /**
+     * 新增一位成员：校验姓名（必填 / ≤12 字 / 不与本人或同事重名，忽略大小写）、人数上限、班序有效、岗位长度。
+     * 成功后落到所属分组块末尾，不改动其他成员相对顺序。
+     */
+    fun addMember(
+        roster: Roster,
+        name: String,
+        patternId: String,
+        position: String? = null,
+        groupId: String? = null,
+    ): AddMemberResult {
+        val trimmed = name.trim()
+        val errors = ArrayList<String>()
+        if (trimmed.isEmpty()) errors.add("请填写姓名")
+        if (trimmed.length > 12) errors.add("姓名请控制在 12 个字以内")
+        if (roster.members.size >= MAX_MEMBERS) errors.add("成员不能超过 $MAX_MEMBERS 人")
+        if (trimmed.isNotEmpty()) {
+            val key = memberNameKey(trimmed)
+            val selfId = roster.profile?.memberId
+            val self = roster.members.firstOrNull { it.id == selfId }
+            val clash = roster.members.firstOrNull { it.id != selfId && memberNameKey(it.name) == key }
+            when {
+                self != null && memberNameKey(self.name) == key ->
+                    errors.add("「$trimmed」与本人同名，请换一个 —— 否则矩阵里分不清哪一行是你")
+                clash != null -> errors.add("「$trimmed」已经存在")
+            }
+        }
+        if (!Patterns.resolvePatterns(roster.patterns).has(patternId)) {
+            errors.add("「$trimmed」还没有选班序")
+        }
+        val pos = position?.trim().orEmpty()
+        if (pos.length > 12) errors.add("岗位请控制在 12 个字以内")
+        if (errors.isNotEmpty()) return AddMemberResult(roster, errors)
+        val member = Member(
+            id = RosterIds.createMemberId(),
+            name = trimmed,
+            patternId = patternId,
+            position = pos.ifEmpty { null },
+            groupId = groupId?.takeIf { gid -> roster.groups.any { it.id == gid } },
+        )
+        return AddMemberResult(
+            roster.copy(
+                members = orderMembersByGroup(roster.members + member, roster.groups),
+                updatedAt = now(),
+            ),
+        )
+    }
+
+    /** 修改某位成员的字段；改分组后按分组块重排，保持同组成员连续 */
+    fun updateMember(roster: Roster, memberId: String, transform: (Member) -> Member): Roster {
+        val mapped = roster.members.map { if (it.id == memberId) transform(it) else it }
+        if (mapped == roster.members) return roster
+        return roster.copy(members = orderMembersByGroup(mapped, roster.groups), updatedAt = now())
+    }
+
+    /** 按给定 id 顺序重排这些成员（未列出的成员位置不动）；顺序无变化时原样返回 */
+    fun reorderMembers(roster: Roster, orderedIds: List<String>): Roster {
+        val byId = roster.members.associateBy { it.id }
+        val ids = orderedIds.filter { it in byId }
+        if (ids.isEmpty() || ids.toSet().size != ids.size) return roster
+        var i = 0
+        val merged = roster.members.map { m -> if (m.id in ids) byId.getValue(ids[i++]) else m }
+        if (merged == roster.members) return roster
+        return roster.copy(members = merged, updatedAt = now())
+    }
+
     fun removeMember(roster: Roster, memberId: String): RemoveMemberResult {
         val kept = roster.overrides.filter { it.memberId != memberId }
         return RemoveMemberResult(
@@ -183,9 +253,6 @@ object RosterCommands {
             keptSelf = keptSelf?.name,
         )
     }
-
-    fun groupUsage(roster: Roster, groupId: String): List<String> =
-        roster.members.filter { it.groupId == groupId }.map { it.name }
 
     // ------------------------------------------------------------ 班序
 

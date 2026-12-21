@@ -21,7 +21,6 @@ enum class ShiftType(
         val ALL: List<ShiftType> = entries.toList()
 
         fun fromLabel(value: String?): ShiftType? = entries.firstOrNull { it.label == value }
-        fun isValid(value: String?): Boolean = fromLabel(value) != null
     }
 }
 

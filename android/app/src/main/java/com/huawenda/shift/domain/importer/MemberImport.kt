@@ -144,6 +144,17 @@ object MemberImportRules {
         return MemberImportPreview(members, newGroups, duplicates, unknownPatterns, overGroups, overLimit, 0)
     }
 
+    /** 把预览里的成员与新分组并入花名册（按分组块重排）；没有可导入成员时原样返回 */
+    fun applyImport(roster: Roster, preview: MemberImportPreview): Roster {
+        if (preview.members.isEmpty()) return roster
+        val mergedGroups = roster.groups + preview.newGroups.filter { ng -> roster.groups.none { it.id == ng.id } }
+        return roster.copy(
+            members = orderMembersByGroup(roster.members + preview.members, mergedGroups),
+            groups = mergedGroups,
+            updatedAt = System.currentTimeMillis(),
+        )
+    }
+
     fun describeImport(result: MemberImportPreview): String {
         val parts = ArrayList<String>()
         parts.add("已导入 ${result.members.size} 位成员")

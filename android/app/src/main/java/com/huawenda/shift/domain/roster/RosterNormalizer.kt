@@ -22,11 +22,13 @@ object RosterNormalizer {
         val errors = ArrayList<String>()
         val lookup = Patterns.resolvePatterns(customs)
         val selfName = options.selfName?.trim().orEmpty()
+        val selfKey = if (selfName.isEmpty()) null else memberNameKey(selfName)
         if (members.isEmpty()) errors.add("至少需要一位成员")
         if (members.size > MAX_MEMBERS) errors.add("成员不能超过 $MAX_MEMBERS 人")
         val seen = HashMap<String, Int>()
         members.forEachIndexed { index, member ->
             val name = member.name.trim()
+            val key = memberNameKey(name)
             if (name.isEmpty()) {
                 errors.add("第 ${index + 1} 行还没有填姓名")
                 return@forEachIndexed
@@ -34,14 +36,15 @@ object RosterNormalizer {
             if (name.length > 12) errors.add("「$name」太长了，姓名请控制在 12 个字以内")
             if (!lookup.has(member.patternId)) errors.add("「$name」还没有选班序")
             val isSelfRow = options.selfId != null && member.id == options.selfId
-            if (!isSelfRow && selfName.isNotEmpty() && name == selfName) {
+            val isSelfName = selfKey != null && key == selfKey
+            if (!isSelfRow && isSelfName) {
                 errors.add("「$name」与本人同名，请换一个 —— 否则矩阵里分不清哪一行是你")
             }
-            val previous = seen[name]
-            if (previous != null && !(selfName.isNotEmpty() && name == selfName)) {
+            val previous = seen[key]
+            if (previous != null && !isSelfName) {
                 errors.add("「$name」出现了两次（第 ${previous + 1} 行和第 ${index + 1} 行）")
             } else if (previous == null) {
-                seen[name] = index
+                seen[key] = index
             }
         }
         return errors
@@ -136,11 +139,12 @@ object RosterNormalizer {
                 if (rawName.isNotEmpty()) dropped.add(rawName)
                 continue
             }
-            if (member.id in ids || member.name in names) {
+            val key = memberNameKey(member.name)
+            if (member.id in ids || key in names) {
                 dropped.add(member.name)
                 continue
             }
-            ids.add(member.id); names.add(member.name)
+            ids.add(member.id); names.add(key)
             members.add(member)
         }
 

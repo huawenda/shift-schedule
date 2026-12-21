@@ -18,6 +18,12 @@ data class ApplySelfResult(
     val clearedOverrides: Int,
 )
 
+data class ColleagueDraft(val name: String, val patternId: String, val position: String? = null)
+
+data class WizardResult(val roster: Roster, val errors: List<String> = emptyList()) {
+    val ok: Boolean get() = errors.isEmpty()
+}
+
 object SelfCommands {
     private fun now(): Long = System.currentTimeMillis()
 
@@ -43,7 +49,8 @@ object SelfCommands {
         else if (name.length > 12) errors.add("姓名请控制在 12 个字以内")
         if (!Patterns.resolvePatterns(roster.patterns).has(input.patternId)) errors.add("请选择本人的班序")
         if (name.isNotEmpty()) {
-            val clash = roster.members.any { it.name == name && it.id != self?.id }
+            val key = memberNameKey(name)
+            val clash = roster.members.any { it.id != self?.id && memberNameKey(it.name) == key }
             if (clash) errors.add("「$name」已经是一位同事了，本人姓名不能和同事重名")
         }
         if ((input.position ?: "").trim().length > 12) errors.add("岗位请控制在 12 个字以内")
@@ -98,6 +105,32 @@ object SelfCommands {
             created = false,
             clearedOverrides = roster.overrides.size - keptOverrides.size,
         )
+    }
+
+    /**
+     * 首开向导一次提交：建本人 + 追加同事，全部校验通过才返回新花名册。
+     * 同事逐位复用 [RosterCommands.addMember] 的校验与重排规则，任一条失败则整体不生效。
+     */
+    fun completeWizard(
+        roster: Roster,
+        selfName: String,
+        selfPatternId: String,
+        selfPosition: String?,
+        colleagues: List<ColleagueDraft> = emptyList(),
+    ): WizardResult {
+        val identity = SelfIdentity(selfName, selfPatternId, selfPosition)
+        val errors = ArrayList(validateSelf(roster, identity))
+        if (errors.isNotEmpty()) return WizardResult(roster, errors)
+        var next = applySelf(roster, identity).roster
+        for (person in colleagues) {
+            val result = RosterCommands.addMember(next, person.name, person.patternId, person.position)
+            if (result.errors.isNotEmpty()) {
+                errors.addAll(result.errors)
+                continue
+            }
+            next = result.roster
+        }
+        return if (errors.isEmpty()) WizardResult(next) else WizardResult(roster, errors)
     }
 
     fun saveSalary(roster: Roster, salary: SalaryInput): Roster {

@@ -29,19 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huawenda.shift.domain.pattern.Patterns
 import com.huawenda.shift.ui.AppViewModel
-import com.huawenda.shift.ui.components.WebButton
-import com.huawenda.shift.ui.components.WebButtonKind
-import com.huawenda.shift.ui.components.WebCard
-import com.huawenda.shift.ui.components.WebSelectField
-import com.huawenda.shift.ui.components.WebTextField
-import com.huawenda.shift.ui.theme.OriginTheme
+import com.huawenda.shift.ui.components.AppButton
+import com.huawenda.shift.ui.components.AppButtonKind
+import com.huawenda.shift.ui.components.AppCard
+import com.huawenda.shift.ui.components.AppSelectField
+import com.huawenda.shift.ui.components.AppTextField
+import com.huawenda.shift.ui.theme.AppTheme
 
 /**
  * 首次使用引导（登录页形态）：只保留一步，填好本人姓名、班序与可选岗位后直接进入应用。
@@ -49,7 +48,7 @@ import com.huawenda.shift.ui.theme.OriginTheme
  */
 @Composable
 fun WizardScreen(viewModel: AppViewModel) {
-    val c = OriginTheme.colors
+    val c = AppTheme.colors
     var name by remember { mutableStateOf("") }
     var pattern by remember { mutableStateOf("4F") }
     var position by remember { mutableStateOf("") }
@@ -106,7 +105,7 @@ fun WizardScreen(viewModel: AppViewModel) {
                 Text(
                     "昼",
                     style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold),
-                    color = Color.White,
+                    color = c.onBrand,
                 )
             }
             Spacer(Modifier.height(18.dp))
@@ -124,12 +123,12 @@ fun WizardScreen(viewModel: AppViewModel) {
 
             Spacer(Modifier.height(36.dp))
 
-            WebCard(
+            AppCard(
                 modifier = Modifier.fillMaxWidth(),
                 padding = PaddingValues(16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WebTextField(
+                    AppTextField(
                         value = name,
                         onValueChange = {
                             if (it.length <= 12) {
@@ -142,7 +141,7 @@ fun WizardScreen(viewModel: AppViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
-                    WebSelectField(
+                    AppSelectField(
                         value = pattern,
                         options = patternOptions,
                         onSelect = { pattern = it },
@@ -150,7 +149,7 @@ fun WizardScreen(viewModel: AppViewModel) {
                         dialogTitle = "选择班序",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    WebTextField(
+                    AppTextField(
                         value = position,
                         onValueChange = { if (it.length <= 12) position = it },
                         label = "岗位（可选）",
@@ -167,11 +166,11 @@ fun WizardScreen(viewModel: AppViewModel) {
                         )
                     }
                     Spacer(Modifier.height(2.dp))
-                    WebButton(
+                    AppButton(
                         text = "开始使用",
                         onClick = { submit() },
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                        kind = WebButtonKind.Primary,
+                        kind = AppButtonKind.Primary,
                     )
                 }
             }

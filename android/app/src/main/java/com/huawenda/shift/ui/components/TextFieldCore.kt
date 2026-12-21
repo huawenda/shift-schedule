@@ -24,7 +24,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
- * 全应用统一的文本输入内核（WebTextField / OriginTextField / 加班小时输入框都基于它）：
+ * 全应用统一的文本输入内核（AppTextField / AppTextField / 加班小时输入框都基于它）：
  * - 焦点状态统一上报（`onFocusChange`）并在失焦时回调 `onFocusLost`
  * - `selectAllOnFocus`：获焦时全选旧值，直接输入即可覆盖
  * - `sanitize`：输入过滤 + 光标归位到末尾

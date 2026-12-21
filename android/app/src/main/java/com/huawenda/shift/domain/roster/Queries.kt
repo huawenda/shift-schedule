@@ -55,16 +55,10 @@ object RosterQueries {
 
     fun patternLabelOf(roster: Roster, member: Member): String = lookupOf(roster).labelOf(member.patternId)
 
-    fun patternNameOf(roster: Roster, patternId: String): String = lookupOf(roster).labelOf(patternId)
-
     fun findGroup(roster: Roster, groupId: String?): MemberGroup? {
         if (groupId.isNullOrEmpty()) return null
         return roster.groups.firstOrNull { it.id == groupId }
     }
 
     fun groupNameOf(roster: Roster, groupId: String?): String = findGroup(roster, groupId)?.name ?: ""
-
-    /** groupId 为 null 表示全部 */
-    fun membersOfGroup(roster: Roster, groupId: String?): List<Member> =
-        if (groupId == null) roster.members else roster.members.filter { it.groupId == groupId }
 }

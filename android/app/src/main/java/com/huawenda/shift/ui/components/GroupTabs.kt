@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.huawenda.shift.ui.theme.OriginTheme
+import com.huawenda.shift.ui.theme.AppTheme
 
 /** 分组页签项：id 用于选中判断，label 显示名，count 可选（人数）。 */
 data class GroupTab(val id: String, val label: String, val count: Int? = null)
@@ -37,7 +37,7 @@ fun GroupTabs(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = OriginTheme.colors
+    val c = AppTheme.colors
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))

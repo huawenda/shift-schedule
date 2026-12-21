@@ -7,3 +7,6 @@ captures/
 .cxx/
 *.apk
 *.aab
+
+# 本机发布签名配置（storeFile / storePassword / keyAlias / keyPassword），不入库
+keystore.properties

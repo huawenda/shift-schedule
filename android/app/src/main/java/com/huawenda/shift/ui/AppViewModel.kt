@@ -1,57 +1,102 @@
 package com.huawenda.shift.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.huawenda.shift.ShiftApplication
+import com.huawenda.shift.data.RosterRepository
+import com.huawenda.shift.data.RosterWriteException
+import com.huawenda.shift.data.local.ThemeStore
 import com.huawenda.shift.domain.model.Roster
 import com.huawenda.shift.domain.model.SalaryInput
-import com.huawenda.shift.domain.model.SalaryRules
 import com.huawenda.shift.domain.model.SalaryRules.SelfIdentity
+import com.huawenda.shift.domain.roster.ColleagueDraft
 import com.huawenda.shift.domain.roster.RosterCommands
 import com.huawenda.shift.domain.roster.SelfCommands
+import com.huawenda.shift.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
  * 应用级 ViewModel：唯一与 RosterRepository 打交道的入口。
- * 页面只读 [roster]，写操作一律通过这里的纯函数事务提交。
+ * 页面只读 [roster]，写操作一律以纯函数事务提交；业务校验与规则在 domain 层。
+ * 依赖通过构造函数注入，便于用内存仓库做纯 JVM 单测。
  */
-class AppViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = (application as ShiftApplication).repository
+class AppViewModel(
+    private val repository: RosterRepository,
+    private val themeStore: ThemeStore,
+) : ViewModel() {
 
     private val _roster = MutableStateFlow(Roster())
     val roster: StateFlow<Roster> = _roster.asStateFlow()
 
-    private val prefs = application.getSharedPreferences("shift_prefs", android.content.Context.MODE_PRIVATE)
-    private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
-    /** "system" | "light" | "dark" */
-    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+    private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
 
-    fun setThemeMode(mode: String) {
-        prefs.edit().putString("theme_mode", mode).apply()
+    /** 外观模式：跟随系统 / 浅色 / 深色 */
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
+        viewModelScope.launch {
+            runCatching { themeStore.write(mode.storageValue) }
+        }
     }
 
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
+    private val _startupCorrupt = MutableStateFlow(false)
+
+    /** 启动时本地数据无法解析（原文已另行保留），界面需提示用户 */
+    val startupCorrupt: StateFlow<Boolean> = _startupCorrupt.asStateFlow()
+
+    fun dismissStartupCorrupt() {
+        _startupCorrupt.value = false
+    }
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** 一次性全局提示（例如写盘失败），由界面层收集后展示 */
+    val messages: SharedFlow<String> = _messages
+
     init {
         viewModelScope.launch {
-            _roster.value = repository.load()
+            runCatching { themeStore.migrateLegacyIfNeeded() }.getOrNull()?.let {
+                _themeMode.value = ThemeMode.fromStorage(it)
+            }
+        }
+        viewModelScope.launch {
+            val result = repository.load()
+            _roster.value = result.roster
+            _startupCorrupt.value = result.corrupted
             _loaded.value = true
             repository.roster.collect { _roster.value = it }
         }
     }
 
+    /** 统一的写盘包装：写盘失败时内存态保持上一次成功落盘的内容，并发出提示，不让异常冒到主线程 */
+    private fun launchWrite(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: RosterWriteException) {
+                _messages.tryEmit(WRITE_FAILED_MESSAGE)
+            }
+        }
+    }
+
     fun commit(transform: (Roster) -> Roster) {
-        viewModelScope.launch { repository.update(transform) }
+        launchWrite { repository.update(transform) }
     }
 
     fun replaceRoster(roster: Roster) {
-        viewModelScope.launch { repository.replaceAll(roster) }
+        launchWrite { repository.replaceAll(roster) }
     }
 
     /** 设置 / 修改本人身份（换人时清空本人记录与薪资由领域层保证） */
@@ -61,8 +106,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val errors = SelfCommands.validateSelf(current, identity)
             if (errors.isNotEmpty()) { onDone(ApplyOutcome(errors = errors)); return@launch }
             val result = SelfCommands.applySelf(current, identity)
-            repository.replaceAll(result.roster)
-            onDone(ApplyOutcome(created = result.created, cleared = result.clearedOverrides))
+            try {
+                repository.replaceAll(result.roster)
+                onDone(ApplyOutcome(created = result.created, cleared = result.clearedOverrides))
+            } catch (e: RosterWriteException) {
+                _messages.tryEmit(WRITE_FAILED_MESSAGE)
+            }
         }
     }
 
@@ -81,77 +130,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         onDone: (List<String>) -> Unit,
     ) {
         viewModelScope.launch {
-            val current = _roster.value
-            val identity = SelfIdentity(selfName, selfPatternId, selfPosition)
-            val errors = ArrayList(SelfCommands.validateSelf(current, identity))
-            val selfResult = if (errors.isEmpty()) SelfCommands.applySelf(current, identity) else null
-            if (selfResult != null) {
-                var roster = selfResult.roster
-                val taken = roster.members.map { it.name }.toMutableSet()
-                for (person in colleagues) {
-                    val name = person.name.trim()
-                    if (name.isEmpty()) {
-                        errors.add("同事姓名不能为空")
-                        continue
-                    }
-                    if (name.length > 12) errors.add("「$name」太长了，姓名请控制在 12 个字以内")
-                    if (!taken.add(name)) errors.add("「$name」出现了两次")
-                    if (!com.huawenda.shift.domain.pattern.Patterns.resolvePatterns(roster.patterns).has(person.patternId)) {
-                        errors.add("「$name」还没有选班序")
-                    }
-                    roster = roster.copy(
-                        members = roster.members + com.huawenda.shift.domain.model.Member(
-                            id = com.huawenda.shift.domain.model.RosterIds.createMemberId(),
-                            name = name,
-                            patternId = person.patternId,
-                            position = person.position?.trim()?.ifEmpty { null },
-                        ),
-                        updatedAt = System.currentTimeMillis(),
-                    )
-                }
-                if (errors.isEmpty()) {
-                    repository.replaceAll(roster)
-                }
+            val result = SelfCommands.completeWizard(
+                roster = _roster.value,
+                selfName = selfName,
+                selfPatternId = selfPatternId,
+                selfPosition = selfPosition,
+                colleagues = colleagues.map { ColleagueDraft(it.name, it.patternId, it.position) },
+            )
+            if (!result.ok) { onDone(result.errors); return@launch }
+            try {
+                repository.replaceAll(result.roster)
+                onDone(emptyList())
+            } catch (e: RosterWriteException) {
+                onDone(listOf(WRITE_FAILED_MESSAGE))
             }
-            onDone(errors)
         }
     }
 
+    /** 返回错误文案；空表示已提交落盘 */
     fun addMember(name: String, patternId: String, position: String?, groupId: String?): List<String> {
-        val current = _roster.value
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return listOf("请填写姓名")
-        if (trimmed.length > 12) return listOf("姓名请控制在 12 个字以内")
-        if (current.members.size >= com.huawenda.shift.domain.model.MAX_MEMBERS) {
-            return listOf("成员不能超过 ${com.huawenda.shift.domain.model.MAX_MEMBERS} 人")
-        }
-        if (current.members.any { it.name.trim().lowercase() == trimmed.lowercase() }) {
-            return listOf("「$trimmed」已经存在")
-        }
-        val errors = com.huawenda.shift.domain.roster.RosterNormalizer.validateMembers(
-            listOf(com.huawenda.shift.domain.roster.MemberDraft(null, trimmed, patternId)),
-            current.patterns,
-            com.huawenda.shift.domain.roster.ValidateOptions(
-                selfId = current.profile?.memberId,
-                selfName = com.huawenda.shift.domain.roster.RosterQueries.getSelf(current)?.name,
-            ),
-        )
-        if (errors.isNotEmpty()) return errors
-        val member = com.huawenda.shift.domain.model.Member(
-            id = com.huawenda.shift.domain.model.RosterIds.createMemberId(),
-            name = trimmed,
-            patternId = patternId,
-            position = position?.trim()?.ifEmpty { null },
-            groupId = groupId,
-        )
-        // 追加后按分组块重排：新成员落在所属分组末尾，不破坏「同组连续」约定
-        commit { cur ->
-            cur.copy(
-                members = com.huawenda.shift.domain.model.orderMembersByGroup(cur.members + member, cur.groups),
-                updatedAt = System.currentTimeMillis(),
-            )
-        }
+        val result = RosterCommands.addMember(_roster.value, name, patternId, position, groupId)
+        if (result.errors.isNotEmpty()) return result.errors
+        // 落盘时基于仓库当前态重新执行，避免与上一笔未完成的写入交错
+        commit { cur -> RosterCommands.addMember(cur, name, patternId, position, groupId).roster }
         return emptyList()
+    }
+
+    companion object {
+        private const val WRITE_FAILED_MESSAGE = "保存失败：本次改动没有写入本机，请检查存储空间后重试，并尽快导出备份。"
+
+        /** 默认工厂：从 ShiftApplication 取仓库与外观存储 */
+        fun factory(app: ShiftApplication): ViewModelProvider.Factory = viewModelFactory {
+            initializer { AppViewModel(app.repository, app.themeStore) }
+        }
     }
 }
 

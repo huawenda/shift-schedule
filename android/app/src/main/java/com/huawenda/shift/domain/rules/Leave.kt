@@ -22,6 +22,4 @@ object LeaveRules {
         if (shift != "事假") return null
         return LeaveDuration.fromValue(duration) ?: LeaveDuration.DEFAULT
     }
-
-    fun formatLeaveDuration(duration: LeaveDuration?): String = (duration ?: LeaveDuration.DEFAULT).value
 }

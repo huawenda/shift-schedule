@@ -5,11 +5,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * 语义色（shadcn 观感 + 深青数据块），规范见 `docs/android-ui-design.md` §2.1。
+ * 语义色（shadcn 观感 + 深青数据块）。
  * 浅 / 深两套独立取值，不做机械反相。
  */
 @Immutable
-data class OriginColors(
+data class AppColors(
     val canvas: Color,
     val surface: Color,
     val surfaceTint: Color,
@@ -49,9 +49,16 @@ data class OriginColors(
     val otBg: Color,
     val otInk: Color,
     val todoInk: Color,
+    // 加班费分档胶囊（低 / 中 / 高）：按当日加班费相对本期区间
+    val tierLowBg: Color,
+    val tierLowInk: Color,
+    val tierMidBg: Color,
+    val tierMidInk: Color,
+    val tierHighBg: Color,
+    val tierHighInk: Color,
 )
 
-val LightColors = OriginColors(
+val LightColors = AppColors(
     canvas = Color(0xFFF2F4F6),
     surface = Color(0xFFFFFFFF),
     surfaceTint = Color(0xFFFBFCFD),
@@ -89,9 +96,15 @@ val LightColors = OriginColors(
     otBg = Color(0xFFFFC98F),
     otInk = Color(0xFF7A3F0A),
     todoInk = Color(0xFFC1712A),
+    tierLowBg = Color(0xFFE9EFF2),
+    tierLowInk = Color(0xFF4E6470),
+    tierMidBg = Color(0xFFDDF3E4),
+    tierMidInk = Color(0xFF2C6A41),
+    tierHighBg = Color(0xFFFFE0A8),
+    tierHighInk = Color(0xFF7A4400),
 )
 
-val DarkColors = OriginColors(
+val DarkColors = AppColors(
     canvas = Color(0xFF0B0E12),
     surface = Color(0xFF161B22),
     surfaceTint = Color(0xFF1B2129),
@@ -129,6 +142,12 @@ val DarkColors = OriginColors(
     otBg = Color(0xFFFFC98F),
     otInk = Color(0xFF6B3808),
     todoInk = Color(0xFFD08A3F),
+    tierLowBg = Color(0xFF232B33),
+    tierLowInk = Color(0xFF9AA6B2),
+    tierMidBg = Color(0xFF143829),
+    tierMidInk = Color(0xFF7FD9A8),
+    tierHighBg = Color(0xFF45320F),
+    tierHighInk = Color(0xFFF0C66E),
 )
 
-val LocalOriginColors = staticCompositionLocalOf { LightColors }
+val LocalAppColors = staticCompositionLocalOf { LightColors }

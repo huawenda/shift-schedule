@@ -34,13 +34,27 @@ class LocalRosterCodecTest {
         assertEquals(Roster(), LocalRosterCodec.decode(""))
         assertEquals(Roster(), LocalRosterCodec.decode("{not json"))
         assertEquals(Roster(), LocalRosterCodec.decode("[]"))
+        // 损坏会被标记出来（空文本视为首次使用，不算损坏）
+        assertFalse(LocalRosterCodec.decodeResult(null).corrupted)
+        assertFalse(LocalRosterCodec.decodeResult("  ").corrupted)
+        assertTrue(LocalRosterCodec.decodeResult("{not json").corrupted)
+        assertTrue(LocalRosterCodec.decodeResult("[]").corrupted)
+        assertFalse(LocalRosterCodec.decodeResult("{}").corrupted)
     }
 }
 
 private class FakeStore(var text: String? = null) : RosterStore {
     var writes = 0
+    var corrupt: String? = null
     override suspend fun read(): String? = text
     override suspend fun write(text: String) { this.text = text; writes++ }
+    override suspend fun keepCorrupt(text: String) { corrupt = text }
+    override suspend fun readCorrupt(): String? = corrupt
+}
+
+private class FailingStore(var text: String? = null) : RosterStore {
+    override suspend fun read(): String? = text
+    override suspend fun write(text: String) = throw java.io.IOException("disk full")
 }
 
 class RosterRepositoryTest {
@@ -49,7 +63,7 @@ class RosterRepositoryTest {
             """{"members":[{"id":"m-1","name":"甲","patternId":"4A"},{"id":"m-2","name":"乙","patternId":"无此班序"}],"updatedAt":5}"""
         )
         val repo = RosterRepository(store)
-        val loaded = repo.load()
+        val loaded = repo.load().roster
         assertEquals(listOf("甲"), loaded.members.map { it.name })
         assertEquals(5L, loaded.updatedAt)
 
@@ -60,7 +74,7 @@ class RosterRepositoryTest {
 
         // 模拟重启：新仓库从同一存储读回
         val repo2 = RosterRepository(store)
-        val reloaded = repo2.load()
+        val reloaded = repo2.load().roster
         assertEquals(reloaded.todos, repo.roster.value.todos)
         assertEquals("交班表", reloaded.todos[0].text)
     }
@@ -84,7 +98,41 @@ class RosterRepositoryTest {
         ).roster
         repo.replaceAll(roster)
         assertEquals(6, repo.current().members.size)
-        assertEquals(6, RosterRepository(store).load().members.size)
+        assertEquals(6, RosterRepository(store).load().roster.members.size)
+    }
+
+    @Test fun `写盘失败保留旧内存态并抛出写盘异常`() = runTest {
+        val store = FailingStore(LocalRosterCodec.encode(Roster()))
+        val repo = RosterRepository(store)
+        repo.load()
+        val before = repo.current()
+        try {
+            repo.update { RosterCommands.addTodo(it, "2026-06-07", "交班表") }
+            fail("应抛出 RosterWriteException")
+        } catch (e: RosterWriteException) {
+            assertTrue(e.cause is java.io.IOException)
+        }
+        assertSame(before, repo.current())
+        try {
+            repo.replaceAll(Roster(members = listOf(Member("m-1", "甲", "4A"))))
+            fail("应抛出 RosterWriteException")
+        } catch (e: RosterWriteException) {
+        }
+        assertSame(before, repo.current())
+    }
+
+    @Test fun `损坏数据保留原文并标记`() = runTest {
+        val store = FakeStore("{not json")
+        val loaded = RosterRepository(store).load()
+        assertTrue(loaded.corrupted)
+        assertTrue(loaded.roster.members.isEmpty())
+        assertEquals("{not json", store.corrupt)
+        assertEquals(0, store.writes)
+
+        val normal = FakeStore(LocalRosterCodec.encode(Roster()))
+        assertFalse(RosterRepository(normal).load().corrupted)
+        val firstRun = FakeStore(null)
+        assertFalse(RosterRepository(firstRun).load().corrupted)
     }
 }
 

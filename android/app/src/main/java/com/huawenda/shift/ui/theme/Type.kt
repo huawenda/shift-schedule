@@ -2,25 +2,14 @@ package com.huawenda.shift.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.huawenda.shift.R
-
-/** vivo Sans（4 个字重内置；授权见 assets/licenses/vivo_sans_license.txt） */
-val VivoSans = FontFamily(
-    Font(R.font.vivo_sans_regular, FontWeight.Normal),
-    Font(R.font.vivo_sans_medium, FontWeight.Medium),
-    Font(R.font.vivo_sans_demibold, FontWeight.SemiBold),
-    Font(R.font.vivo_sans_bold, FontWeight.Bold),
-)
 
 private val tnum = TextStyle(fontFeatureSettings = "tnum")
 
 private fun style(size: Int, line: Int, weight: FontWeight, tabular: Boolean = true) =
     TextStyle(
-        fontFamily = VivoSans,
+        // 不指定 fontFamily：跟随各机型系统字体（vivo 上即系统自带中文字体）
         fontWeight = weight,
         fontSize = size.sp,
         lineHeight = line.sp,
@@ -30,7 +19,7 @@ private fun style(size: Int, line: Int, weight: FontWeight, tabular: Boolean = t
  * 字阶：页面标题 26 / 分区 17 / 控件 13–14 / 标签 11–12 / 角标 10。
  * 默认所有字阶带 `tnum`（等宽数字），避免金额、计时、天数、日期在数字变化时抖动。
  */
-val OriginTypography = Typography(
+val AppTypography = Typography(
     displayLarge = style(44, 52, FontWeight.Bold, tabular = true),
     displayMedium = style(34, 40, FontWeight.Bold, tabular = true),
     displaySmall = style(28, 34, FontWeight.Bold, tabular = true),

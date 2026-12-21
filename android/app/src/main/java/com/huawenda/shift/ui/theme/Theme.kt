@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 @Composable
-fun OriginTheme(
+fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
@@ -27,18 +27,18 @@ fun OriginTheme(
             WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !darkTheme
         }
     }
-    CompositionLocalProvider(LocalOriginColors provides colors) {
+    CompositionLocalProvider(LocalAppColors provides colors) {
         MaterialTheme(
-            colorScheme = webColorScheme(colors, darkTheme),
-            typography = OriginTypography,
-            shapes = OriginShapes,
+            colorScheme = appColorScheme(colors, darkTheme),
+            typography = AppTypography,
+            shapes = AppShapes,
             content = content,
         )
     }
 }
 
 /** 把 Web 语义色映射到 Material 3，保证 Dialog / Sheet / 菜单 / 输入框等基础组件与页面同色系。 */
-private fun webColorScheme(c: OriginColors, dark: Boolean): ColorScheme {
+private fun appColorScheme(c: AppColors, dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = c.brand,
@@ -80,7 +80,7 @@ private fun webColorScheme(c: OriginColors, dark: Boolean): ColorScheme {
     )
 }
 
-object OriginTheme {
-    val colors: OriginColors
-        @Composable @ReadOnlyComposable get() = LocalOriginColors.current
+object AppTheme {
+    val colors: AppColors
+        @Composable @ReadOnlyComposable get() = LocalAppColors.current
 }

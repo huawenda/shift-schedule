@@ -16,8 +16,6 @@ object DateUtils {
 
     fun formatDateKey(date: LocalDate): String = date.format(KEY_FORMAT)
 
-    fun addDays(date: LocalDate, days: Long): LocalDate = date.plusDays(days)
-
     fun daysBetween(a: String, b: String): Long = ChronoUnit.DAYS.between(parseDateKey(a), parseDateKey(b))
 
     /** '2026-10-20' -> '10/20' */
@@ -25,12 +23,6 @@ object DateUtils {
 
     /** '2026-10-20' -> '20' */
     fun formatDayNumber(key: String): String = key.substring(8, 10)
-
-    /** '2026-11-20' -> '2026年11月20日' */
-    fun formatChineseDate(key: String): String {
-        val p = key.split("-")
-        return "${p[0].toInt()}年${p[1].toInt()}月${p[2].toInt()}日"
-    }
 
     /** 0 = 周日，与 JS getDay() 对齐 */
     fun weekdayIndex(key: String): Int = when (parseDateKey(key).dayOfWeek) {

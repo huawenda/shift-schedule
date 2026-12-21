@@ -118,9 +118,6 @@ object Patterns {
     fun getPatternShift(patternId: String, dateKey: String): ShiftType? =
         resolvePatterns().getShift(patternId, dateKey)
 
-    fun getPatternPreview(patternId: String, dateKeys: List<String>): List<ShiftType> =
-        dateKeys.mapNotNull { resolvePatterns().getShift(patternId, it) }
-
     private fun ts36(): String = java.lang.Long.toString(System.currentTimeMillis(), 36)
     private fun rand6(): String {
         val chars = "abcdefghijklmnopqrstuvwxyz0123456789"

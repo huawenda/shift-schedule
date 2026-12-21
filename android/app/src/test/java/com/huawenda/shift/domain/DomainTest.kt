@@ -3,6 +3,7 @@ package com.huawenda.shift.domain
 import com.huawenda.shift.domain.backup.BackupCodec
 import com.huawenda.shift.domain.backup.BackupParseException
 import com.huawenda.shift.domain.date.DateUtils
+import com.huawenda.shift.domain.importer.MemberImportPreview
 import com.huawenda.shift.domain.importer.MemberImportRules
 import com.huawenda.shift.domain.importer.MemberPatternEntry
 import com.huawenda.shift.domain.importer.SheetPerson
@@ -289,6 +290,102 @@ class RosterCommandsTest {
         val toggled = RosterCommands.toggleTodo(added, added.todos[0].id)
         assertTrue(toggled.todos[0].done)
         assertTrue(RosterCommands.removeTodo(toggled, toggled.todos[0].id).todos.isEmpty())
+    }
+
+    @Test fun `新增成员校验与分组落位`() {
+        val group = MemberGroup("g-1", "甲组")
+        val r = baseRoster().copy(groups = listOf(group))
+        // 空名 / 超长 / 与本人或同事重名（忽略大小写）/ 无效班序 一律拒绝且不改动花名册
+        assertTrue(RosterCommands.addMember(r, "  ", "4A").errors.isNotEmpty())
+        assertTrue(RosterCommands.addMember(r, "一二三四五六七八九十十一十二", "4A").errors.isNotEmpty())
+        assertTrue(RosterCommands.addMember(r, "本人", "4A").errors.isNotEmpty())
+        val dup = RosterCommands.addMember(r, "同事", "4A")
+        assertTrue(dup.errors.isNotEmpty())
+        assertSame(r, dup.roster)
+        assertTrue(RosterCommands.addMember(r, "新人", "不存在").errors.isNotEmpty())
+
+        val ok = RosterCommands.addMember(r, " 新人 ", "4A", position = " 班长 ", groupId = "g-1")
+        assertTrue(ok.ok)
+        // 新人归入 g-1（排在未分组之前），未分组同事的顺序保持不变
+        assertEquals(listOf("新人", "本人", "同事"), ok.roster.members.map { it.name })
+        val added = ok.roster.members.first { it.id != "m-1" && it.id != "m-2" }
+        assertEquals("g-1", added.groupId)
+        assertEquals("班长", added.position)
+
+        val en = Roster(members = listOf(Member("m-1", "Alice", "4A")))
+        assertTrue(RosterCommands.addMember(en, "alice", "4A").errors.isNotEmpty())
+        assertTrue(RosterNormalizer.validateMembers(
+            listOf(MemberDraft(null, "alice", "4A")),
+            emptyList(),
+            ValidateOptions(selfId = "m-1", selfName = "Alice"),
+        ).isNotEmpty())
+    }
+
+    @Test fun `编辑成员改分组后重排与按序重排`() {
+        val r = Roster(
+            members = listOf(
+                Member("m-2", "甲一", "4A", groupId = "g-1"),
+                Member("m-1", "本人", "4A", groupId = "g-2"),
+                Member("m-3", "乙二", "4A", groupId = "g-2"),
+            ),
+            groups = listOf(MemberGroup("g-1", "甲组"), MemberGroup("g-2", "乙组")),
+            profile = Profile("m-1", SalaryInput()),
+        )
+        // 把「乙二」从乙组挪到甲组：甲组成员连续，原乙组剩下的本人保持在后
+        val moved = RosterCommands.updateMember(r, "m-3") { it.copy(groupId = "g-1") }
+        assertEquals(listOf("甲一", "乙二", "本人"), moved.members.map { it.name })
+
+        // 字段没有变化时返回原对象（仓库不会写盘）
+        assertSame(r, RosterCommands.updateMember(r, "m-1") { it.copy(position = null) })
+
+        // 按给定 id 顺序重排；未知 / 重复 id 或顺序无变化时原样返回
+        val reordered = RosterCommands.reorderMembers(r, listOf("m-3", "m-2", "m-1"))
+        assertEquals(listOf("乙二", "甲一", "本人"), reordered.members.map { it.name })
+        assertSame(r, RosterCommands.reorderMembers(r, listOf("m-2", "m-1")))
+        assertSame(r, RosterCommands.reorderMembers(r, listOf("m-1", "m-1")))
+        assertSame(r, RosterCommands.reorderMembers(r, listOf("不存在")))
+    }
+
+    @Test fun `首开向导一次提交且失败整体不生效`() {
+        val r = Roster()
+        val ok = SelfCommands.completeWizard(
+            roster = r,
+            selfName = "Alice",
+            selfPatternId = "4A",
+            selfPosition = "班长",
+            colleagues = listOf(ColleagueDraft("同事甲", "4A"), ColleagueDraft("同事乙", "4C")),
+        )
+        assertTrue(ok.ok)
+        assertEquals(listOf("Alice", "同事甲", "同事乙"), ok.roster.members.map { it.name })
+        assertEquals(ok.roster.members.first().id, ok.roster.profile?.memberId)
+
+        // 同事与本人重名（忽略大小写）或班序无效 -> 两个错误都报出，且不产生部分写入
+        val bad = SelfCommands.completeWizard(
+            roster = r,
+            selfName = "Alice",
+            selfPatternId = "4A",
+            selfPosition = null,
+            colleagues = listOf(ColleagueDraft("alice", "4A"), ColleagueDraft("同事", "4Z")),
+        )
+        assertFalse(bad.ok)
+        assertEquals(2, bad.errors.size)
+        assertSame(r, bad.roster)
+        assertFalse(SelfCommands.completeWizard(r, "", "4A", null).ok)
+    }
+
+    @Test fun `导入合并到花名册`() {
+        val r = baseRoster()
+        val preview = MemberImportPreview(
+            members = listOf(Member("m-9", "新人", "4A", groupId = "g-9")),
+            newGroups = listOf(MemberGroup("g-9", "新组")),
+            duplicates = 0, unknownPatterns = 0, overGroups = 0, overLimit = 0, blankRows = 0,
+        )
+        val merged = MemberImportRules.applyImport(r, preview)
+        // 新分组成员按分组顺序排在前，原有未分组同事顺序不变
+        assertEquals(listOf("新人", "本人", "同事"), merged.members.map { it.name })
+        assertEquals(listOf("g-9"), merged.groups.map { it.id })
+        val empty = MemberImportPreview(emptyList(), emptyList(), 0, 0, 0, 0, 0)
+        assertSame(r, MemberImportRules.applyImport(r, empty))
     }
 }
 

@@ -3,10 +3,10 @@ package com.huawenda.shift.ui.theme
 import androidx.compose.ui.unit.dp
 
 /**
- * 尺寸 Token：手机竖屏单列基准（411dp 宽，布局规范见 `docs/android-layout.md`）。
+ * 尺寸 Token：手机竖屏单列基准（411dp 宽，复刻 Web 移动端）。
  * 间距阶梯 4 / 8 / 12 / 16 / 24 / 32；圆角 3 / 4 / 6 / 10 / 12 / 16 / 胶囊。
  */
-object OriginDimens {
+object AppDimens {
     // 页面
     val pageMargin = 12.dp
     val blockGap = 12.dp
@@ -19,7 +19,7 @@ object OriginDimens {
     val monthPillArrow = 32.dp
     val topIconButton = 36.dp
 
-    // 悬浮胶囊底部导航（保留 OriginOS 形态）
+    // 悬浮胶囊底部导航
     val floatingBarHeight = 54.dp
     val floatingBarTop = 6.dp
     val floatingBarBottom = 12.dp
@@ -54,11 +54,4 @@ object OriginDimens {
     val matrixHeaderHeight = 44.dp
     val matrixRowHeight = 38.dp
     val matrixPillGap = 4.dp
-
-    // 兼容旧组件（Web 布局重写后不再使用）
-    val largeHeaderPaddingTop = 8.dp
-    val largeHeaderPaddingBottom = 4.dp
-    val sectionTitleIndent = 16.dp
-    val sectionTitleTop = 16.dp
-    val sectionTitleBottom = 8.dp
 }

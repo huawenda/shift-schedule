@@ -1,7 +1,5 @@
 package com.huawenda.shift.domain.model
 
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.Locale
 
 /** 薪资四项一律用 string 存，避免浮点误差；统计时用未 round 的中间值。 */
@@ -76,9 +74,6 @@ object SalaryRules {
         return "${if (negative) "-" else ""}$grouped.$decimal"
     }
 
-    /** BigDecimal 精确解析，供需要精确到分的场合 */
-    fun parseDecimal(value: String): BigDecimal =
-        value.trim().toBigDecimalOrNull()?.setScale(2, RoundingMode.HALF_UP) ?: BigDecimal.ZERO
-
+    /** 金额统一用 Double + 分位舍入（见 StatsCalculator.roundMoney） */
     data class SelfIdentity(val name: String, val patternId: String, val position: String? = null)
 }

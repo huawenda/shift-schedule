@@ -62,6 +62,9 @@ object RosterIds {
 
 fun groupNameKey(name: String): String = name.trim().lowercase()
 
+/** 成员重名判定：去首尾空白、忽略大小写（界面新增、编辑、导入、本人校验共用） */
+fun memberNameKey(name: String): String = name.trim().lowercase()
+
 /** 按分组块排序：分组顺序 -> 组内原顺序 -> 未分组（含悬空 groupId）最后 */
 fun <T> orderByGroup(items: List<T>, groups: List<MemberGroup>, groupIdOf: (T) -> String?): List<T> {
     val rank = groups.withIndex().associate { it.value.id to it.index }
@@ -78,5 +81,3 @@ fun <T> orderByGroup(items: List<T>, groups: List<MemberGroup>, groupIdOf: (T) -
 
 fun orderMembersByGroup(members: List<Member>, groups: List<MemberGroup>): List<Member> =
     orderByGroup(members, groups) { it.groupId }
-
-fun isRosterEmpty(roster: Roster): Boolean = roster.members.isEmpty()

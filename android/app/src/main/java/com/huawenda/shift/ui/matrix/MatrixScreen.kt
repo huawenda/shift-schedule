@@ -10,7 +10,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,17 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -63,48 +56,44 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.huawenda.shift.domain.date.DateUtils
-import com.huawenda.shift.domain.model.DayOverride
 import com.huawenda.shift.domain.model.Member
-import com.huawenda.shift.domain.model.Roster
 import com.huawenda.shift.domain.model.ShiftType
 import com.huawenda.shift.domain.model.overrideKey
 import com.huawenda.shift.domain.period.MonthKey
-import com.huawenda.shift.domain.period.Period
 import com.huawenda.shift.domain.period.Periods
 import com.huawenda.shift.domain.roster.RosterCommands
 import com.huawenda.shift.domain.roster.RosterQueries
-import com.huawenda.shift.domain.rules.OvertimeRules
 import com.huawenda.shift.ui.AppViewModel
 import com.huawenda.shift.ui.components.GroupTab
 import com.huawenda.shift.ui.components.GroupTabs
-import com.huawenda.shift.ui.components.WebButton
-import com.huawenda.shift.ui.components.WebButtonKind
-import com.huawenda.shift.ui.components.WebDivider
-import com.huawenda.shift.ui.components.WebEmptyBox
-import com.huawenda.shift.ui.components.WebPageHead
-import com.huawenda.shift.ui.components.WebSegmented
-import com.huawenda.shift.ui.components.WebTopBar
-import com.huawenda.shift.ui.theme.OriginDimens
-import com.huawenda.shift.ui.theme.OriginTheme
+import com.huawenda.shift.ui.components.AppDivider
+import com.huawenda.shift.ui.components.AppEmptyBox
+import com.huawenda.shift.ui.components.AppPageHead
+import com.huawenda.shift.ui.components.AppSegmented
+import com.huawenda.shift.ui.components.AppTopBar
+import com.huawenda.shift.ui.theme.AppDimens
+import com.huawenda.shift.ui.theme.AppTheme
 import com.huawenda.shift.ui.theme.shiftTone
 import java.time.LocalDateTime
 
-private const val NAME_COL_WIDTH = 88
-private const val DAY_COL_WIDTH = 34
-private const val NAME_VIEW_COL_WIDTH = 56
-private const val HEADER_HEIGHT = 44
-private const val ROW_HEIGHT = 38
-private const val UNGROUPED = "__ungrouped__"
+internal const val NAME_COL_WIDTH = 88
+
+internal const val DAY_COL_WIDTH = 34
+
+internal const val NAME_VIEW_COL_WIDTH = 56
+
+internal const val HEADER_HEIGHT = 44
+
+internal const val ROW_HEIGHT = 38
+
+internal const val UNGROUPED = "__ungrouped__"
 
 /**
  * 全员矩阵（复刻 Web 移动端）：
@@ -119,7 +108,7 @@ fun MatrixScreen(
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
 ) {
-    val c = OriginTheme.colors
+    val c = AppTheme.colors
     val roster by vm.roster.collectAsState()
     val period = remember(monthKey) { Periods.getPeriod(monthKey) }
 
@@ -247,7 +236,7 @@ fun MatrixScreen(
     CompositionLocalProvider(LocalOverscrollFactory provides null) {
     Box(Modifier.fillMaxSize().background(c.canvas)) {
         Column(Modifier.fillMaxSize()) {
-            WebTopBar(
+            AppTopBar(
                 monthKey = monthKey,
                 atCurrentMonth = Periods.compareMonth(monthKey, Periods.currentMonthKey()) == 0,
                 onPrev = { onMonthChange(Periods.shiftMonth(monthKey, -1)) },
@@ -259,23 +248,23 @@ fun MatrixScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = OriginDimens.pageBottomPadding),
+                    .padding(bottom = AppDimens.pageBottomPadding),
             ) {
-                WebPageHead(
+                AppPageHead(
                     title = "全员矩阵",
                     meta = "${Periods.formatPeriodRange(period)} · 共 ${period.dates.size} 天",
                     trailing = {
-                        WebSegmented(
+                        AppSegmented(
                             options = listOf("按班次", "按姓名"),
                             selectedIndex = viewMode,
                             onSelect = { viewMode = it },
                         )
                     },
                 )
-                Spacer(Modifier.height(OriginDimens.blockGap))
+                Spacer(Modifier.height(AppDimens.blockGap))
                 if (roster.members.isEmpty()) {
-                    Box(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
-                        WebEmptyBox("还没有成员")
+                    Box(Modifier.padding(horizontal = AppDimens.pageMargin)) {
+                        AppEmptyBox("还没有成员")
                     }
                     return@Column
                 }
@@ -298,7 +287,7 @@ fun MatrixScreen(
                         tabs = tabs,
                         selectedId = activeFilter,
                         onSelect = { groupFilter = it },
-                        modifier = Modifier.padding(horizontal = OriginDimens.pageMargin),
+                        modifier = Modifier.padding(horizontal = AppDimens.pageMargin),
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -310,8 +299,8 @@ fun MatrixScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = OriginDimens.pageMargin),
-                    shape = RoundedCornerShape(OriginDimens.panelRadius),
+                        .padding(horizontal = AppDimens.pageMargin),
+                    shape = RoundedCornerShape(AppDimens.panelRadius),
                     color = c.surface,
                     border = BorderStroke(0.5.dp, c.gridLine),
                 ) {
@@ -484,8 +473,8 @@ fun MatrixScreen(
                                                         topLeft = Offset(badgeLeft, badgeTop),
                                                         size = Size(badgeWidthPx, selfBadgeLayout.size.height.toFloat()),
                                                         cornerRadius = CornerRadius(
-                                                            OriginDimens.markRadius.toPx(),
-                                                            OriginDimens.markRadius.toPx(),
+                                                            AppDimens.markRadius.toPx(),
+                                                            AppDimens.markRadius.toPx(),
                                                         ),
                                                     )
                                                     drawText(
@@ -524,8 +513,8 @@ fun MatrixScreen(
                                             val pillW = cellPx - inset * 2f - lineW
                                             val pillH = size.height - inset * 2f - lineW
                                             val corner = CornerRadius(
-                                                OriginDimens.markRadius.toPx(),
-                                                OriginDimens.markRadius.toPx(),
+                                                AppDimens.markRadius.toPx(),
+                                                AppDimens.markRadius.toPx(),
                                             )
                                             for (dayIndex in startIndex..endIndex) {
                                                 val shift = shifts.getOrNull(dayIndex)
@@ -583,7 +572,7 @@ fun MatrixScreen(
                             Box(
                                 Modifier
                                     .size(12.dp)
-                                    .clip(RoundedCornerShape(OriginDimens.markRadius))
+                                    .clip(RoundedCornerShape(AppDimens.markRadius))
                                     .background(shiftTone(s).bg),
                             )
                             Spacer(Modifier.width(6.dp))
@@ -625,7 +614,7 @@ fun MatrixScreen(
                         color = c.textSecondary,
                     )
                     Spacer(Modifier.height(10.dp))
-                    WebDivider()
+                    AppDivider()
                     if (people.isEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Text("今天没有${shift.label}人员", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
@@ -643,7 +632,7 @@ fun MatrixScreen(
                                 val tone = shiftTone(s)
                                 Box(
                                     Modifier
-                                        .clip(RoundedCornerShape(OriginDimens.markRadius))
+                                        .clip(RoundedCornerShape(AppDimens.markRadius))
                                         .background(tone.bg)
                                         .padding(horizontal = 4.dp),
                                 ) {
@@ -687,220 +676,7 @@ fun MatrixScreen(
 }
 
 /** 工作日：夜班跨零点时 00:00–08:00 仍属于前一天 */
-private fun workdayKey(now: LocalDateTime): String {
+internal fun workdayKey(now: LocalDateTime): String {
     val date = if (now.hour < 8) now.toLocalDate().minusDays(1) else now.toLocalDate()
     return DateUtils.formatDateKey(date)
-}
-
-/** 今日概览条（Web .summary）：深青三格。 */
-@Composable
-private fun SummaryBar(
-    roster: Roster,
-    members: List<Member>,
-    todayKey: String,
-    overrideMap: Map<String, ShiftType>,
-    onCellClick: (Int) -> Unit,
-) {
-    val c = OriginTheme.colors
-    val data = remember(members, todayKey, overrideMap) {
-        val dayList = members.filter { val s = RosterQueries.getEffectiveShift(roster, it, todayKey, overrideMap); s == ShiftType.DAY || s == ShiftType.DAY_SPECIAL }
-        val nightList = members.filter { val s = RosterQueries.getEffectiveShift(roster, it, todayKey, overrideMap); s == ShiftType.NIGHT || s == ShiftType.NIGHT_SPECIAL }
-        val restList = members.filter { RosterQueries.getEffectiveShift(roster, it, todayKey, overrideMap) == ShiftType.REST }
-        listOf(
-            Triple("今日白班", dayList, ShiftType.DAY),
-            Triple("今日夜班", nightList, ShiftType.NIGHT),
-            Triple("今日休息", restList, ShiftType.REST),
-        )
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = OriginDimens.pageMargin),
-        shape = RoundedCornerShape(OriginDimens.panelRadius),
-        color = c.plaqueBg,
-        contentColor = c.plaqueText,
-    ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            data.forEachIndexed { index, (label, list, shift) ->
-                if (index > 0) {
-                    Box(Modifier.width(0.5.dp).fillMaxHeight().background(c.plaqueLine))
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onCellClick(index) }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp, fontWeight = FontWeight.Bold),
-                        color = c.plaqueMuted,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            "${list.size}",
-                            style = MaterialTheme.typography.displaySmall.copy(fontSize = 28.sp, lineHeight = 30.sp),
-                            color = c.plaqueText,
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            "人",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.plaqueMuted,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    val summary = if (list.isEmpty()) "—" else list.take(3).joinToString("、") { m ->
-                        val s = RosterQueries.getEffectiveShift(roster, m, todayKey, overrideMap)
-                        if (s == ShiftType.DAY_SPECIAL || s == ShiftType.NIGHT_SPECIAL) "${m.name}特" else m.name
-                    } + if (list.size > 3) "…" else ""
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                        color = c.plaqueMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(com.huawenda.shift.ui.theme.plaqueShiftDot(shift)))
-                        Spacer(Modifier.width(4.dp))
-                        Text("查看名单 ›", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp), color = c.plaqueAccent)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** 矩阵改班对话框（Web 居中弹层，仅班次）。 */
-@Composable
-private fun MatrixShiftDialog(
-    memberName: String,
-    date: String,
-    existing: DayOverride?,
-    template: ShiftType?,
-    onDismiss: () -> Unit,
-    onRestore: () -> Unit,
-    onSave: (ShiftType) -> Unit,
-) {
-    val c = OriginTheme.colors
-    var selected by remember { mutableStateOf(existing?.shift ?: template ?: ShiftType.DAY) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-        Box(
-            Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = c.surface,
-                border = BorderStroke(0.5.dp, c.divider),
-            ) {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(memberName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), color = c.textPrimary)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "${date.substring(5, 7)}/${date.substring(8, 10)} · 周${DateUtils.weekdayLabel(date)} · 默认 ${template?.label ?: "-"}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = c.textSecondary,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = "关闭", tint = c.textSecondary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    WebDivider()
-                    Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ShiftType.ALL.chunked(3).forEach { rowShifts ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    rowShifts.forEach { s ->
-                                        val isSelected = s == selected
-                                        val tone = shiftTone(s)
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(44.dp)
-                                                .clip(RoundedCornerShape(OriginDimens.controlRadius))
-                                                .background(tone.bg)
-                                                .clickable { selected = s },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                s.label,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = tone.ink,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            )
-                                            if (isSelected) {
-                                                Icon(
-                                                    Icons.Filled.Check,
-                                                    contentDescription = null,
-                                                    tint = tone.ink,
-                                                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(13.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        val existingHours = existing?.overtimeHours ?: 0.0
-                        if (existingHours > 0 && !OvertimeRules.canRecordOvertime(selected)) {
-                            Spacer(Modifier.height(12.dp))
-                            Surface(shape = RoundedCornerShape(OriginDimens.controlRadius), color = c.warningContainer) {
-                                Text(
-                                    "这天有 +${OvertimeRules.formatOvertimeHours(existingHours)} 加班记录，改为${selected.label}会一并清除。",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                    color = c.onWarningContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                    WebDivider()
-                    Column(Modifier.fillMaxWidth().background(c.surfaceContainer).padding(16.dp)) {
-                        WebButton(
-                            text = "保存",
-                            onClick = { onSave(selected) },
-                            modifier = Modifier.fillMaxWidth().height(38.dp),
-                            kind = WebButtonKind.Primary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        WebButton(
-                            text = "取消",
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth().height(38.dp),
-                        )
-                        if (existing != null) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "恢复默认",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                color = c.textSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(OriginDimens.controlRadius))
-                                    .clickable(onClick = onRestore)
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }

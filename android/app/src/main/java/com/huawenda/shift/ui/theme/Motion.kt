@@ -7,7 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.Dp
 
-object OriginMotion {
+object AppMotion {
     val springFast = spring<Float>(dampingRatio = 0.82f, stiffness = 900f)
     val springDefault = spring<Float>(dampingRatio = 0.80f, stiffness = 420f)
     val springSlow = spring<Float>(dampingRatio = 0.85f, stiffness = 220f)

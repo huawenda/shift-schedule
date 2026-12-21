@@ -49,15 +49,15 @@ import com.huawenda.shift.domain.pattern.Patterns
 import com.huawenda.shift.domain.roster.RosterCommands
 import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.ui.AppViewModel
-import com.huawenda.shift.ui.components.WebButton
-import com.huawenda.shift.ui.components.WebButtonKind
-import com.huawenda.shift.ui.components.WebCard
-import com.huawenda.shift.ui.components.WebDialog
-import com.huawenda.shift.ui.components.WebDialogNotice
-import com.huawenda.shift.ui.components.WebSectionHeader
-import com.huawenda.shift.ui.components.WebTextField
-import com.huawenda.shift.ui.theme.OriginDimens
-import com.huawenda.shift.ui.theme.OriginTheme
+import com.huawenda.shift.ui.components.AppButton
+import com.huawenda.shift.ui.components.AppButtonKind
+import com.huawenda.shift.ui.components.AppCard
+import com.huawenda.shift.ui.components.AppDialog
+import com.huawenda.shift.ui.components.AppDialogNotice
+import com.huawenda.shift.ui.components.AppSectionHeader
+import com.huawenda.shift.ui.components.AppTextField
+import com.huawenda.shift.ui.theme.AppDimens
+import com.huawenda.shift.ui.theme.AppTheme
 import com.huawenda.shift.ui.theme.shiftTone
 
 /**
@@ -95,7 +95,7 @@ fun PatternStrip(
 /** 班序区：内置 20 条只读（常驻展开，点击看详情）+ 已有自建班序卡片。 */
 @Composable
 fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
-    val c = OriginTheme.colors
+    val c = AppTheme.colors
     // 班序区现在是 LazyColumn 的一个 item，滚出屏幕会被回收；可见态用 rememberSaveable 保住
     var previewBuiltin by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingCustomId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,9 +103,9 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
     var deleting by remember { mutableStateOf<CustomPattern?>(null) }
     val self = RosterQueries.getSelf(roster)
 
-    WebSectionHeader(title = "班序")
-    Column(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
-        WebCard {
+    AppSectionHeader(title = "班序")
+    Column(Modifier.padding(horizontal = AppDimens.pageMargin)) {
+        AppCard {
             // 内置只读：常驻展开，不再提供折叠
             Text(
                 "内置 20 条只读班序",
@@ -122,7 +122,7 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(OriginDimens.controlRadius))
+                                    .clip(RoundedCornerShape(AppDimens.controlRadius))
                                     .background(c.surfaceContainer)
                                     .clickable { previewBuiltin = p.id }
                                     .padding(6.dp),
@@ -207,13 +207,13 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
     if (previewId != null) {
         val pattern = Patterns.BUILTIN_PATTERNS.firstOrNull { it.id == previewId }
         if (pattern != null) {
-            WebDialog(
+            AppDialog(
                 title = "内置班序 $previewId",
                 onDismiss = { previewBuiltin = null },
                 subtitle = "24 天循环 · 只读",
                 content = { PatternGridReadOnly(pattern.shifts) },
                 actions = {
-                    WebButton("关闭", onClick = { previewBuiltin = null }, modifier = Modifier.weight(1f).height(40.dp))
+                    AppButton("关闭", onClick = { previewBuiltin = null }, modifier = Modifier.weight(1f).height(40.dp))
                 },
             )
         }
@@ -238,22 +238,22 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
         val usage = RosterCommands.patternUsage(roster, toDelete.id)
         var typed by remember(toDelete.id) { mutableStateOf("") }
         val isSelfPattern = self?.patternId == toDelete.id
-        WebDialog(
+        AppDialog(
             title = "删除班序「${toDelete.name}」？",
             onDismiss = { deleting = null },
             content = {
                 if (isSelfPattern) {
-                    WebDialogNotice(
+                    AppDialogNotice(
                         "本人正挂在这条班序上，请先到「个人资料」换到别的班序。",
                         danger = true,
                     )
                 } else {
-                    WebDialogNotice(
+                    AppDialogNotice(
                         "会连带删除挂在上面的人及其改班记录：${usage.members.size} 位成员、${usage.overrides} 条记录。",
                         danger = usage.members.isNotEmpty() || usage.overrides > 0,
                     )
                     Spacer(Modifier.height(12.dp))
-                    WebTextField(
+                    AppTextField(
                         value = typed,
                         onValueChange = { typed = it },
                         label = "输入班序名字「${toDelete.name}」",
@@ -262,8 +262,8 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                 }
             },
             actions = {
-                WebButton("取消", onClick = { deleting = null }, modifier = Modifier.weight(1f).height(40.dp))
-                WebButton(
+                AppButton("取消", onClick = { deleting = null }, modifier = Modifier.weight(1f).height(40.dp))
+                AppButton(
                     "删除",
                     onClick = {
                         val result = RosterCommands.removePattern(roster, toDelete.id)
@@ -277,7 +277,7 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                     },
                     modifier = Modifier.weight(1f).height(40.dp),
                     enabled = !isSelfPattern && typed.trim() == toDelete.name,
-                    kind = WebButtonKind.Danger,
+                    kind = AppButtonKind.Danger,
                 )
             },
         )
@@ -313,18 +313,18 @@ private fun PatternEditorDialog(
     onDismiss: () -> Unit,
     onSave: (CustomPattern) -> Unit,
 ) {
-    val c = OriginTheme.colors
+    val c = AppTheme.colors
     var name by remember { mutableStateOf(existing.name) }
     val shifts = remember { mutableStateListOf<ShiftType>().apply { addAll(existing.shifts) } }
     var selected by remember { mutableIntStateOf(0) }
     var errors by remember { mutableStateOf(emptyList<String>()) }
 
-    WebDialog(
+    AppDialog(
         title = "编辑班序",
         onDismiss = onDismiss,
         content = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                WebTextField(
+                AppTextField(
                     value = name,
                     onValueChange = { if (it.length <= 12) name = it },
                     label = "班序名称",
@@ -381,8 +381,8 @@ private fun PatternEditorDialog(
             }
         },
         actions = {
-            WebButton("取消", onClick = onDismiss, modifier = Modifier.weight(1f).height(40.dp))
-            WebButton(
+            AppButton("取消", onClick = onDismiss, modifier = Modifier.weight(1f).height(40.dp))
+            AppButton(
                 "保存",
                 onClick = {
                     val trimmed = name.trim()
@@ -394,7 +394,7 @@ private fun PatternEditorDialog(
                     }
                 },
                 modifier = Modifier.weight(1f).height(40.dp),
-                kind = WebButtonKind.Primary,
+                kind = AppButtonKind.Primary,
             )
         },
     )
