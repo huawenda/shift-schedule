@@ -449,21 +449,23 @@ fun WebTextField(
                 modifier = Modifier.padding(bottom = 4.dp),
             )
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = OriginDimens.controlHeight),
-            shape = RoundedCornerShape(OriginDimens.controlRadius),
-            color = if (locked) c.surfaceContainer else c.surface,
-            border = BorderStroke(
-                if (showFocus) 1.dp else 0.5.dp,
-                when {
-                    showFocus -> c.brand
-                    locked -> c.rule
-                    else -> c.divider
-                },
-            ),
+        // 直接 Box + background/border 画圆角框：不用 Surface 的 clip 图层，列表里每张成员卡可少 3 个 graphicsLayer
+        val shape = RoundedCornerShape(OriginDimens.controlRadius)
+        val borderColor = when {
+            showFocus -> c.brand
+            locked -> c.rule
+            else -> c.divider
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OriginDimens.controlHeight)
+                .background(if (locked) c.surfaceContainer else c.surface, shape)
+                .border(if (showFocus) 1.dp else 0.5.dp, borderColor, shape),
+            contentAlignment = Alignment.CenterStart,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextFieldCore(
@@ -517,16 +519,18 @@ fun WebSelectField(
                 modifier = Modifier.padding(bottom = 4.dp),
             )
         }
-        Surface(
-            onClick = { if (!locked) expanded = true },
-            enabled = !locked,
-            modifier = Modifier.fillMaxWidth().height(OriginDimens.controlHeight),
-            shape = RoundedCornerShape(OriginDimens.controlRadius),
-            color = if (locked) c.surfaceContainer else c.surface,
-            border = BorderStroke(0.5.dp, if (locked) c.rule else c.divider),
+        val shape = RoundedCornerShape(OriginDimens.controlRadius)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(OriginDimens.controlHeight)
+                .background(if (locked) c.surfaceContainer else c.surface, shape)
+                .border(0.5.dp, if (locked) c.rule else c.divider, shape)
+                .clickable(enabled = !locked, role = Role.Button) { expanded = true },
+            contentAlignment = Alignment.CenterStart,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

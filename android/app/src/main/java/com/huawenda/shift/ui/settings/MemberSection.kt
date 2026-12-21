@@ -150,10 +150,13 @@ fun PersonnelTab(
     }
     val sortEnabled = activeFilter != FILTER_ALL
 
-    val visible = when (activeFilter) {
-        FILTER_ALL -> roster.members
-        FILTER_UNGROUPED -> roster.members.filter { m -> groups.none { it.id == m.groupId } }
-        else -> roster.members.filter { it.groupId == activeFilter }
+    // 缓存筛选结果，避免 PersonnelTab 因无关状态（弹窗开关等）重组时产出新 List 导致列表项整体重组
+    val visible = remember(roster.members, activeFilter, groups) {
+        when (activeFilter) {
+            FILTER_ALL -> roster.members
+            FILTER_UNGROUPED -> roster.members.filter { m -> groups.none { it.id == m.groupId } }
+            else -> roster.members.filter { it.groupId == activeFilter }
+        }
     }
     val patternById = remember(roster.patterns) {
         Patterns.BUILTIN_PATTERNS.associate { it.id to it.id } + roster.patterns.associate { it.id to it.name }
@@ -681,22 +684,29 @@ private fun MemberCardSegment(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, clip = false) else Modifier)
-                .clip(shape)
+                // 中间段是纯矩形：不套 clip（避免每个成员项都生成 graphicsLayer），只有首尾段才裁剪圆角
+                .then(if (first || last) Modifier.clip(shape) else Modifier)
                 .background(c.surface)
                 .drawBehind {
-                    // 圆角矩形描边向裁剪区外延伸：被裁掉的边不可见，段与段之间不会出现横向接缝线
                     val stroke = 0.5.dp.toPx()
-                    val r = radius.toPx()
-                    val extend = 4000f
-                    val top = if (first) stroke / 2f else -extend
-                    val bottom = if (last) size.height - stroke / 2f else size.height + extend
-                    drawRoundRect(
-                        color = c.divider,
-                        topLeft = Offset(stroke / 2f, top),
-                        size = Size(size.width - stroke, bottom - top),
-                        cornerRadius = CornerRadius(r, r),
-                        style = Stroke(width = stroke),
-                    )
+                    if (!first && !last) {
+                        // 中间段只画左右两条外边线
+                        drawLine(c.divider, Offset(stroke / 2f, 0f), Offset(stroke / 2f, size.height), stroke)
+                        drawLine(c.divider, Offset(size.width - stroke / 2f, 0f), Offset(size.width - stroke / 2f, size.height), stroke)
+                    } else {
+                        // 首 / 尾段：圆角矩形描边向裁剪区外延伸，被裁掉的边不可见，段间不出现横向接缝
+                        val r = radius.toPx()
+                        val extend = 4000f
+                        val top = if (first) stroke / 2f else -extend
+                        val bottom = if (last) size.height - stroke / 2f else size.height + extend
+                        drawRoundRect(
+                            color = c.divider,
+                            topLeft = Offset(stroke / 2f, top),
+                            size = Size(size.width - stroke, bottom - top),
+                            cornerRadius = CornerRadius(r, r),
+                            style = Stroke(width = stroke),
+                        )
+                    }
                 },
         ) {
             Column(content = content)
@@ -730,11 +740,11 @@ private fun MemberTile(
         if (next != member.position) onUpdate(member.id) { it.copy(position = next) }
     }
     // 成员瓦片：平铺色块（不再白卡 + 描边），白色输入控件浮在瓦片上
+    // 直接用 background(shape) 画圆角，不套 clip 图层
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.surfaceSelected)
+            .background(c.surfaceSelected, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

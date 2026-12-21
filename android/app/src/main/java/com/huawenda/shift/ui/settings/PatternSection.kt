@@ -1,6 +1,7 @@
 package com.huawenda.shift.ui.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,16 +60,34 @@ import com.huawenda.shift.ui.theme.OriginDimens
 import com.huawenda.shift.ui.theme.OriginTheme
 import com.huawenda.shift.ui.theme.shiftTone
 
-/** 24 格色条（只读预览用） */
+/**
+ * 24 格色条（只读预览用）：单个 Canvas 绘制，替代 24 个 Box，降低设置页滚动时的组合/布局开销。
+ * [tones] 可传入预算好的班次底色表，避免每个色块重复取主题色。
+ */
 @Composable
-fun PatternStrip(shifts: List<ShiftType>, cell: Dp = 5.dp, gap: Dp = 1.dp) {
-    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-        shifts.chunked(12).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                row.forEach { s ->
-                    Box(Modifier.size(cell).clip(RoundedCornerShape(1.dp)).background(shiftTone(s).bg))
-                }
-            }
+fun PatternStrip(
+    shifts: List<ShiftType>,
+    cell: Dp = 5.dp,
+    gap: Dp = 1.dp,
+    tones: Map<ShiftType, Color>? = null,
+) {
+    val colors = shifts.map { tones?.get(it) ?: shiftTone(it).bg }
+    val cols = minOf(12, maxOf(1, shifts.size))
+    val rows = maxOf(1, (shifts.size + 11) / 12)
+    Canvas(Modifier.size(width = cell * cols + gap * (cols - 1), height = cell * rows + gap * (rows - 1))) {
+        val cellPx = cell.toPx()
+        val gapPx = gap.toPx()
+        val corner = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+        val colorSize = Size(cellPx, cellPx)
+        colors.forEachIndexed { index, color ->
+            val row = index / 12
+            val col = index % 12
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(col * (cellPx + gapPx), row * (cellPx + gapPx)),
+                size = colorSize,
+                cornerRadius = corner,
+            )
         }
     }
 }
@@ -89,6 +113,8 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                 color = c.textSecondary,
             )
             Spacer(Modifier.height(8.dp))
+            // 20 条内置班序共用一张班次底色表，避免每条 24 格重复取主题色
+            val toneColors = ShiftType.ALL.associateWith { shiftTone(it).bg }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Patterns.BUILTIN_PATTERNS.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -103,7 +129,7 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                             ) {
                                 Text(p.id, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.textPrimary)
                                 Spacer(Modifier.height(4.dp))
-                                PatternStrip(p.shifts, cell = 3.dp)
+                                PatternStrip(p.shifts, cell = 3.dp, tones = toneColors)
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
