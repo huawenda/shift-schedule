@@ -48,6 +48,7 @@ import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.domain.roster.SelfCommands
 import com.huawenda.shift.domain.period.MonthKey
 import com.huawenda.shift.ui.AppViewModel
+import com.huawenda.shift.ui.components.BottomBarFadeScrim
 import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebCard
@@ -60,6 +61,7 @@ import com.huawenda.shift.ui.components.WebSegmented
 import com.huawenda.shift.ui.components.WebSelectField
 import com.huawenda.shift.ui.components.WebTextField
 import com.huawenda.shift.ui.components.WebTopBar
+import com.huawenda.shift.ui.components.floatingBottomBarInset
 import com.huawenda.shift.ui.theme.OriginDimens
 import com.huawenda.shift.ui.theme.OriginTheme
 import kotlinx.coroutines.launch
@@ -78,6 +80,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val toast: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     var page by rememberSaveable { mutableIntStateOf(0) }
+    // 内容允许穿过悬浮底栏：底部留出足够内边距 + 渐隐遮罩
+    val barInset = floatingBottomBarInset()
 
     Box(Modifier.fillMaxSize().background(OriginTheme.colors.canvas)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -93,12 +97,7 @@ fun SettingsScreen(
                 darkTheme = darkTheme,
                 onToggleTheme = onToggleTheme,
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = OriginDimens.pageBottomPadding),
-            ) {
+            val pageHead: @Composable () -> Unit = {
                 WebPageHead(
                     title = "设置",
                     meta = if (page == 0) "成员分组、名单与矩阵行顺序" else "本人与薪资、备份、清空数据",
@@ -110,14 +109,24 @@ fun SettingsScreen(
                         )
                     },
                 )
-                if (page == 1) {
+            }
+            if (page == 1) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = OriginDimens.pageBottomPadding + barInset),
+                ) {
+                    pageHead()
                     ProfileTab(roster, vm, toast)
-                } else {
-                    PatternSection(roster, vm, toast)
-                    MemberSection(roster, vm, toast)
                 }
+            } else {
+                // 人员配置页整页为 LazyColumn，成员卡才能用拖拽手柄排序
+                PersonnelTab(roster, vm, toast, header = pageHead)
             }
         }
+        // 底部渐隐：内容滚到悬浮底栏下方时在栏上沿渐隐到画布色
+        BottomBarFadeScrim(Modifier.align(Alignment.BottomCenter))
     }
 }
 

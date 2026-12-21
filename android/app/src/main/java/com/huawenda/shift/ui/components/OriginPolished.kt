@@ -3,6 +3,7 @@ package com.huawenda.shift.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -419,13 +420,17 @@ fun OriginBottomBar(
                 Row(Modifier.fillMaxSize()) {
                     items.forEachIndexed { index, item ->
                         val selected = index == selectedIndex
+                        val interactionSource = remember { MutableInteractionSource() }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(CircleShape)
+                                // 只保留选中指示块的滑动动效，不要点击时的水波纹 / 光晕
                                 .selectable(
                                     selected = selected,
+                                    interactionSource = interactionSource,
+                                    indication = null,
                                     role = Role.Tab,
                                     onClick = { onSelect(index) },
                                 )

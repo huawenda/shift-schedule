@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.huawenda.shift.domain.period.MonthKey
 import com.huawenda.shift.domain.period.Periods
@@ -113,7 +114,9 @@ private fun AppRoot(
             )
         },
     ) { inner ->
-        Box(Modifier.fillMaxSize().padding(inner)) {
+        // 概览页与设置页允许内容穿过悬浮底栏（页面自带底部渐隐遮罩）；矩阵页仍裁剪在底栏之上
+        val contentBottom = if (tab == MainTab.Matrix) inner.calculateBottomPadding() else 0.dp
+        Box(Modifier.fillMaxSize().padding(bottom = contentBottom)) {
             val onMonthChange: (MonthKey) -> Unit = { monthKey = it }
             when (tab) {
                 MainTab.Matrix -> MatrixScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)

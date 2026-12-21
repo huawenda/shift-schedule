@@ -245,16 +245,40 @@ class RosterCommandsTest {
         assertEquals("self", RosterCommands.removePattern(r, "cp-1").blocked)
     }
 
-    @Test fun `删分组只解绑不删人`() {
+    @Test fun `删分组连同成员一起删除但保留本人`() {
         val group = MemberGroup("g-1", "生产部")
         val r = Roster(
-            members = listOf(Member("m-1", "甲", "4A", groupId = "g-1"), Member("m-2", "乙", "4A")),
+            members = listOf(
+                Member("m-0", "本人", "4A", groupId = "g-1"),
+                Member("m-1", "甲", "4A", groupId = "g-1"),
+                Member("m-2", "乙", "4A"),
+            ),
             groups = listOf(group),
+            overrides = listOf(
+                DayOverride("m-0", "2026-06-20", ShiftType.DAY, overtimeHours = 2.0),
+                DayOverride("m-1", "2026-06-20", ShiftType.DAY, overtimeHours = 2.0),
+                DayOverride("m-1", "2026-06-21", ShiftType.NIGHT),
+                DayOverride("m-2", "2026-06-20", ShiftType.NIGHT),
+            ),
+            profile = Profile("m-0", SalaryInput()),
         )
         val result = RosterCommands.removeGroup(r, "g-1")
-        assertEquals(listOf("甲"), result.ungroupedMembers)
-        assertEquals(2, result.roster.members.size)
-        assertNull(result.roster.members.first { it.id == "m-1" }.groupId)
+        assertEquals(listOf("甲"), result.removedMembers)
+        assertEquals(2, result.removedOverrides)
+        assertEquals("本人", result.keptSelf)
+        assertEquals(listOf("本人", "乙"), result.roster.members.map { it.name })
+        // 本人保留并转为未分组
+        assertNull(result.roster.members.first { it.id == "m-0" }.groupId)
+        // 被删成员的记录清除，本人与组外成员的记录保留
+        assertEquals(setOf("m-0", "m-2"), result.roster.overrides.map { it.memberId }.toSet())
+        assertTrue(result.roster.groups.isEmpty())
+
+        // 本人不在该分组时全部组内成员删除
+        val noSelf = Roster(members = listOf(Member("m-1", "甲", "4A", groupId = "g-1")), groups = listOf(group))
+        val r2 = RosterCommands.removeGroup(noSelf, "g-1")
+        assertEquals(listOf("甲"), r2.removedMembers)
+        assertTrue(r2.roster.members.isEmpty())
+        assertNull(r2.keptSelf)
     }
 
     @Test fun `待办增删勾选与空文本忽略`() {
@@ -484,5 +508,70 @@ class BackupAndImportTest {
         assertEquals("4A", preview.members[1].patternId)
         val desc = MemberImportRules.describeImport(preview)
         assertTrue(desc.contains("已导入 2 位成员"))
+    }
+
+    @Test fun `导入姓名与岗位超长截断到12字`() {
+        val people = listOf(
+            SheetPerson(
+                name = "一二三四五六七八九十十一十二十三",
+                pattern = "4F",
+                position = "高级自动化设备维护工程师助理",
+                group = "",
+            ),
+        )
+        val preview = MemberImportRules.mergeImportedMembers(
+            people,
+            existingNames = emptyList(),
+            patterns = listOf(MemberPatternEntry("4F", "4F")),
+            defaultPatternId = "4F",
+        )
+        assertEquals(1, preview.members.size)
+        assertEquals(12, preview.members[0].name.length)
+        assertEquals("一二三四五六七八九十十一", preview.members[0].name)
+        assertEquals(12, preview.members[0].position!!.length)
+    }
+}
+
+class MemberMoveTest {
+    private val builtin = Patterns.BUILTIN_PATTERN_IDS.first()
+    private fun member(id: String, groupId: String?) = Member(id = id, name = id, patternId = builtin, groupId = groupId)
+
+    private val roster = Roster(
+        groups = listOf(MemberGroup("g1", "甲组"), MemberGroup("g2", "乙组")),
+        members = listOf(
+            member("a1", "g1"), member("a2", "g1"), member("a3", "g1"),
+            member("b1", "g2"), member("b2", "g2"),
+            member("u1", null), member("u2", null),
+        ),
+    )
+
+    @Test fun `同组相邻移动成功`() {
+        val next = RosterCommands.moveMember(roster, "a1", 1)
+        assertEquals(listOf("a2", "a1", "a3"), next.members.take(3).map { it.id })
+        assertTrue(next.updatedAt >= roster.updatedAt)
+    }
+
+    @Test fun `跨组边界拒绝移动且原样返回`() {
+        // a3 是甲组最后一位，下一位 b1 属于乙组
+        assertFalse(RosterCommands.canMoveMember(roster, "a3", 1))
+        assertSame(roster, RosterCommands.moveMember(roster, "a3", 1))
+        // b1 往上同样是跨组
+        assertFalse(RosterCommands.canMoveMember(roster, "b1", -1))
+        assertSame(roster, RosterCommands.moveMember(roster, "b1", -1))
+    }
+
+    @Test fun `首尾越界拒绝`() {
+        assertFalse(RosterCommands.canMoveMember(roster, "a1", -1))
+        assertFalse(RosterCommands.canMoveMember(roster, "u2", 1))
+        assertSame(roster, RosterCommands.moveMember(roster, "u2", 1))
+        assertFalse(RosterCommands.canMoveMember(roster, "不存在", 1))
+    }
+
+    @Test fun `未分组视为同一块可互相换位但不与分组相邻换位`() {
+        assertTrue(RosterCommands.canMoveMember(roster, "u1", 1))
+        val next = RosterCommands.moveMember(roster, "u1", 1)
+        assertEquals(listOf("u2", "u1"), next.members.takeLast(2).map { it.id })
+        // b2 在乙组末尾，下一位 u1 属于未分组，跨组拒绝
+        assertFalse(RosterCommands.canMoveMember(roster, "b2", 1))
     }
 }

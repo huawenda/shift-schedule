@@ -10,7 +10,14 @@ import kotlin.random.Random
 
 data class RemoveMemberResult(val roster: Roster, val removedOverrides: Int)
 
-data class RemoveGroupResult(val roster: Roster, val ungroupedMembers: List<String>)
+data class RemoveGroupResult(
+    val roster: Roster,
+    /** 随分组一并删除的成员（不含本人） */
+    val removedMembers: List<String>,
+    val removedOverrides: Int,
+    /** 本人若在该分组内会被保留并转为未分组；不在则为 null */
+    val keptSelf: String?,
+)
 
 data class PatternUsage(val members: List<String>, val overrides: Int)
 
@@ -114,6 +121,33 @@ object RosterCommands {
 
     fun countOverrides(roster: Roster, memberId: String): Int = roster.overrides.count { it.memberId == memberId }
 
+    private fun groupKeyOf(roster: Roster, member: Member): String? {
+        val gid = member.groupId ?: return null
+        return if (roster.groups.any { it.id == gid }) gid else null
+    }
+
+    /** 只允许同组块内与相邻成员交换；跨组 / 越界一律拒绝 */
+    fun canMoveMember(roster: Roster, memberId: String, delta: Int): Boolean {
+        if (delta == 0) return false
+        val list = roster.members
+        val i = list.indexOfFirst { it.id == memberId }
+        val j = i + delta
+        if (i < 0 || j !in list.indices) return false
+        return groupKeyOf(roster, list[i]) == groupKeyOf(roster, list[j])
+    }
+
+    /** 与相邻成员交换一位；不满足 [canMoveMember] 时原样返回 */
+    fun moveMember(roster: Roster, memberId: String, delta: Int): Roster {
+        if (!canMoveMember(roster, memberId, delta)) return roster
+        val list = roster.members.toMutableList()
+        val i = list.indexOfFirst { it.id == memberId }
+        val j = i + delta
+        val tmp = list[i]
+        list[i] = list[j]
+        list[j] = tmp
+        return roster.copy(members = list, updatedAt = now())
+    }
+
     // ------------------------------------------------------------ 分组
 
     fun upsertGroup(roster: Roster, group: MemberGroup): Roster {
@@ -122,18 +156,31 @@ object RosterCommands {
         return roster.copy(groups = groups, updatedAt = now())
     }
 
+    /**
+     * 删除分组：组内成员（除本人外）连同其改班记录一并删除；本人保留并转为未分组。
+     */
     fun removeGroup(roster: Roster, groupId: String): RemoveGroupResult {
-        if (roster.groups.none { it.id == groupId }) return RemoveGroupResult(roster, emptyList())
-        val ungrouped = roster.members.filter { it.groupId == groupId }.map { it.name }
-        val members = roster.members.map { if (it.groupId == groupId) it.copy(groupId = null) else it }
+        if (roster.groups.none { it.id == groupId }) return RemoveGroupResult(roster, emptyList(), 0, null)
+        val selfId = roster.profile?.memberId
+        val inGroup = roster.members.filter { it.groupId == groupId }
+        val victims = inGroup.filter { it.id != selfId }
+        val victimIds = victims.map { it.id }.toSet()
+        val keptSelf = inGroup.firstOrNull { it.id == selfId }
+        val members = roster.members
+            .filter { it.id !in victimIds }
+            .map { if (it.id == selfId && it.groupId == groupId) it.copy(groupId = null) else it }
+        val keptOverrides = roster.overrides.filter { it.memberId !in victimIds }
         val groups = roster.groups.filter { it.id != groupId }
         return RemoveGroupResult(
             roster.copy(
                 groups = groups,
                 members = orderMembersByGroup(members, groups),
+                overrides = keptOverrides,
                 updatedAt = now(),
             ),
-            ungrouped,
+            removedMembers = victims.map { it.name },
+            removedOverrides = roster.overrides.size - keptOverrides.size,
+            keptSelf = keptSelf?.name,
         )
     }
 

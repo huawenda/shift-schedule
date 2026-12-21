@@ -98,7 +98,8 @@ object MemberImportRules {
         val newGroups = ArrayList<MemberGroup>()
 
         for (person in people) {
-            val name = person.name.trim()
+            // 与界面输入上限一致：姓名 / 岗位最长 12 字，超长截断（截断后再参与查重）
+            val name = person.name.trim().take(12)
             val key = normalizeName(name)
             if (key in taken) { duplicates += 1; continue }
             if (used >= MAX_MEMBERS) { overLimit += 1; continue }
@@ -127,7 +128,7 @@ object MemberImportRules {
                 }
             }
 
-            val position = person.position.trim()
+            val position = person.position.trim().take(12)
             members.add(
                 Member(
                     id = RosterIds.createMemberId(),

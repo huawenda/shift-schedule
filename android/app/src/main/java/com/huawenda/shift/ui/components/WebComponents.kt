@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -19,6 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,12 +35,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -499,6 +504,7 @@ fun WebSelectField(
     modifier: Modifier = Modifier,
     label: String? = null,
     locked: Boolean = false,
+    dialogTitle: String? = null,
 ) {
     val c = OriginTheme.colors
     var expanded by remember { mutableStateOf(false) }
@@ -511,57 +517,216 @@ fun WebSelectField(
                 modifier = Modifier.padding(bottom = 4.dp),
             )
         }
-        Box {
-            Surface(
-                onClick = { if (!locked) expanded = true },
-                enabled = !locked,
-                modifier = Modifier.fillMaxWidth().height(OriginDimens.controlHeight),
-                shape = RoundedCornerShape(OriginDimens.controlRadius),
-                color = if (locked) c.surfaceContainer else c.surface,
-                border = BorderStroke(0.5.dp, if (locked) c.rule else c.divider),
+        Surface(
+            onClick = { if (!locked) expanded = true },
+            enabled = !locked,
+            modifier = Modifier.fillMaxWidth().height(OriginDimens.controlHeight),
+            shape = RoundedCornerShape(OriginDimens.controlRadius),
+            color = if (locked) c.surfaceContainer else c.surface,
+            border = BorderStroke(0.5.dp, if (locked) c.rule else c.divider),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        value,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (locked) c.textSecondary else c.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                Text(
+                    value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (locked) c.textSecondary else c.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!locked) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = c.textSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
-                    if (!locked) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = c.textSecondary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                 }
             }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                containerColor = c.surface,
-                shape = RoundedCornerShape(OriginDimens.controlRadius),
+        }
+    }
+    if (expanded) {
+        SelectOptionSheet(
+            title = dialogTitle ?: label ?: "选择",
+            options = options,
+            selected = value,
+            onDismiss = { expanded = false },
+            onSelect = { option ->
+                expanded = false
+                if (option != value) onSelect(option)
+            },
+        )
+    }
+}
+
+/**
+ * 选择器弹层（底部抽屉）：选项多且短（如 20+ 条班序 4A–4X）用 4 列瓦片网格；
+ * 选项较少或文本较长（如分组）用单列列表并带勾选标记。点选即生效并关闭。
+ */
+@Composable
+private fun SelectOptionSheet(
+    title: String,
+    options: List<String>,
+    selected: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val c = OriginTheme.colors
+    val gridMode = options.size >= 8 && options.all { it.length <= 4 }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    // 吞掉弹层内部空白处的点击，避免穿透到遮罩触发关闭
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = c.surface,
+                border = BorderStroke(0.5.dp, c.divider),
             ) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                option,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (option == value) c.brand else c.textPrimary,
-                            )
-                        },
-                        onClick = {
-                            expanded = false
-                            if (option != value) onSelect(option)
-                        },
+                Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                    // 顶部拖拽指示条
+                    Box(
+                        Modifier
+                            .padding(top = 8.dp)
+                            .align(Alignment.CenterHorizontally)
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(c.divider),
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = c.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(c.surfaceContainer)
+                                .clickable(role = Role.Button, onClick = onDismiss),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "关闭",
+                                tint = c.textSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.5.dp, color = c.divider)
+                    if (gridMode) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            options.chunked(4).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { option ->
+                                        val isSelected = option == selected
+                                        val shape = RoundedCornerShape(10.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(44.dp)
+                                                .clip(shape)
+                                                .background(if (isSelected) c.brandContainer else c.surfaceContainer)
+                                                .border(
+                                                    if (isSelected) 1.dp else 0.5.dp,
+                                                    if (isSelected) c.brand else c.divider,
+                                                    shape,
+                                                )
+                                                .clickable(role = Role.Button) { onSelect(option) },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                option,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                                                color = if (isSelected) c.brand else c.textPrimary,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 380.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            options.forEachIndexed { index, option ->
+                                val isSelected = option == selected
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(role = Role.Button) { onSelect(option) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        option,
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                                        color = if (isSelected) c.brand else c.textPrimary,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "已选中",
+                                            tint = c.brand,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                if (index < options.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        thickness = 0.5.dp,
+                                        color = c.divider,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -737,4 +902,38 @@ fun WebDialogNotice(
             color = if (danger) c.danger else c.textSecondary,
         )
     }
+}
+
+
+/** 底部悬浮导航栏占用的总高度：手势条 + 悬浮胶囊 + 上下留白。 */
+@Composable
+fun floatingBottomBarInset(): Dp {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return navBottom + OriginDimens.floatingBarBottom + OriginDimens.floatingBarHeight + OriginDimens.floatingBarTop
+}
+
+/**
+ * 底部渐隐遮罩：页面内容可以滚到悬浮导航栏下面（穿过底部栏），
+ * 在导航栏上沿之前的 26dp 内由透明渐隐到画布色，栏体及以下为不透明画布色，避免内容从栏边缘生硬露出。
+ */
+@Composable
+fun BottomBarFadeScrim(modifier: Modifier = Modifier) {
+    val c = OriginTheme.colors
+    val barTotal = floatingBottomBarInset()
+    val fade = 26.dp
+    val total = barTotal + fade
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(total)
+            .background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to c.canvas.copy(alpha = 0f),
+                        fade / total to c.canvas,
+                        1f to c.canvas,
+                    ),
+                ),
+            ),
+    )
 }

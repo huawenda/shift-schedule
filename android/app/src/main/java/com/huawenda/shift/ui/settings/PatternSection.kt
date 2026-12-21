@@ -38,7 +38,6 @@ import com.huawenda.shift.domain.model.Roster
 import com.huawenda.shift.domain.model.ShiftType
 import com.huawenda.shift.domain.pattern.CustomPattern
 import com.huawenda.shift.domain.pattern.CustomPatternDraft
-import com.huawenda.shift.domain.pattern.MAX_CUSTOM_PATTERNS
 import com.huawenda.shift.domain.pattern.PATTERN_CYCLE_LENGTH
 import com.huawenda.shift.domain.pattern.Patterns
 import com.huawenda.shift.domain.roster.RosterCommands
@@ -69,92 +68,58 @@ fun PatternStrip(shifts: List<ShiftType>, cell: Dp = 5.dp, gap: Dp = 1.dp) {
     }
 }
 
-/** 班序区（复刻 Web 移动端）：内置 20 条只读 + 自建班序卡片 + 新建按钮。 */
+/** 班序区：内置 20 条只读（常驻展开，点击看详情）+ 已有自建班序卡片。 */
 @Composable
 fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
     val c = OriginTheme.colors
-    var expandedBuiltin by rememberSaveable { mutableStateOf(false) }
-    var previewBuiltin by remember { mutableStateOf<String?>(null) }
-    var viewingCustomId by remember { mutableStateOf<String?>(null) }
+    // 班序区现在是 LazyColumn 的一个 item，滚出屏幕会被回收；可见态用 rememberSaveable 保住
+    var previewBuiltin by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewingCustomId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorTarget by remember { mutableStateOf<CustomPattern?>(null) }
-    var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<CustomPattern?>(null) }
     val self = RosterQueries.getSelf(roster)
 
     WebSectionHeader(title = "班序")
     Column(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
         WebCard {
-            // 内置只读行
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(OriginDimens.controlRadius))
-                    .border(0.5.dp, c.divider, RoundedCornerShape(OriginDimens.controlRadius))
-                    .clickable { expandedBuiltin = !expandedBuiltin }
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "内置 20 条只读班序",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    color = c.textSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    if (expandedBuiltin) "收起" else "展开 ›",
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                    color = c.brand,
-                )
-            }
-            if (expandedBuiltin) {
-                Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Patterns.BUILTIN_PATTERNS.chunked(4).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { p ->
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(OriginDimens.controlRadius))
-                                        .background(c.surfaceContainer)
-                                        .clickable { previewBuiltin = p.id }
-                                        .padding(6.dp),
-                                ) {
-                                    Text(p.id, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.textPrimary)
-                                    Spacer(Modifier.height(4.dp))
-                                    PatternStrip(p.shifts, cell = 3.dp)
-                                }
+            // 内置只读：常驻展开，不再提供折叠
+            Text(
+                "内置 20 条只读班序",
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                color = c.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Patterns.BUILTIN_PATTERNS.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { p ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(OriginDimens.controlRadius))
+                                    .background(c.surfaceContainer)
+                                    .clickable { previewBuiltin = p.id }
+                                    .padding(6.dp),
+                            ) {
+                                Text(p.id, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.textPrimary)
+                                Spacer(Modifier.height(4.dp))
+                                PatternStrip(p.shifts, cell = 3.dp)
                             }
-                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "自建班序 ${roster.patterns.size} / $MAX_CUSTOM_PATTERNS",
-                style = MaterialTheme.typography.labelMedium,
-                color = c.textSecondary,
-            )
-            Spacer(Modifier.height(8.dp))
-
-            if (roster.patterns.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(c.surfaceContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "还没有自建班序",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                        color = c.textSecondary,
-                    )
-                }
-            } else {
+            // 已有自建班序（不再提供新建入口）
+            if (roster.patterns.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "自建班序 ${roster.patterns.size} 条",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.textSecondary,
+                )
+                Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     roster.patterns.forEach { pattern ->
                         val used = roster.members.count { it.patternId == pattern.id }
@@ -208,8 +173,6 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            WebButton("新建班序", onClick = { creating = true })
         }
     }
 
@@ -230,14 +193,14 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
         }
     }
 
-    if (creating || editorTarget != null) {
+    val editing = editorTarget
+    if (editing != null) {
         PatternEditorDialog(
-            existing = editorTarget,
+            existing = editing,
             existingPatterns = roster.patterns,
-            onDismiss = { creating = false; editorTarget = null },
+            onDismiss = { editorTarget = null },
             onSave = { pattern ->
                 vm.commit { RosterCommands.upsertPattern(it, pattern) }
-                creating = false
                 editorTarget = null
                 toast("已保存班序「${pattern.name}」")
             },
@@ -319,19 +282,19 @@ fun PatternGridReadOnly(shifts: List<ShiftType>) {
 
 @Composable
 private fun PatternEditorDialog(
-    existing: CustomPattern?,
+    existing: CustomPattern,
     existingPatterns: List<CustomPattern>,
     onDismiss: () -> Unit,
     onSave: (CustomPattern) -> Unit,
 ) {
     val c = OriginTheme.colors
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    val shifts = remember { mutableStateListOf<ShiftType>().apply { addAll(existing?.shifts ?: Patterns.createBlankCustomPattern().shifts) } }
+    var name by remember { mutableStateOf(existing.name) }
+    val shifts = remember { mutableStateListOf<ShiftType>().apply { addAll(existing.shifts) } }
     var selected by remember { mutableIntStateOf(0) }
     var errors by remember { mutableStateOf(emptyList<String>()) }
 
     WebDialog(
-        title = if (existing == null) "新建班序" else "编辑班序",
+        title = "编辑班序",
         onDismiss = onDismiss,
         content = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -397,10 +360,10 @@ private fun PatternEditorDialog(
                 "保存",
                 onClick = {
                     val trimmed = name.trim()
-                    val draft = CustomPatternDraft(existing?.id, trimmed, shifts.toList())
+                    val draft = CustomPatternDraft(existing.id, trimmed, shifts.toList())
                     errors = Patterns.validateCustomPattern(draft, existingPatterns)
                     if (errors.isEmpty()) {
-                        val pattern = CustomPattern(existing?.id ?: Patterns.createCustomPatternId(), trimmed, shifts.toList())
+                        val pattern = CustomPattern(existing.id, trimmed, shifts.toList())
                         onSave(pattern)
                     }
                 },

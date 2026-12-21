@@ -98,6 +98,7 @@ import com.huawenda.shift.domain.shift.CurrentShift
 import com.huawenda.shift.domain.stats.MonthStats
 import com.huawenda.shift.domain.stats.StatsCalculator
 import com.huawenda.shift.ui.AppViewModel
+import com.huawenda.shift.ui.components.BottomBarFadeScrim
 import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebCard
@@ -112,6 +113,7 @@ import com.huawenda.shift.ui.components.WebShiftPill
 import com.huawenda.shift.ui.components.TextFieldCore
 import com.huawenda.shift.ui.components.WebTextField
 import com.huawenda.shift.ui.components.WebTopBar
+import com.huawenda.shift.ui.components.floatingBottomBarInset
 import com.huawenda.shift.ui.theme.OriginDimens
 import com.huawenda.shift.ui.theme.OriginTheme
 import com.huawenda.shift.ui.theme.legalBadgeTone
@@ -159,6 +161,8 @@ fun OverviewScreen(
     }
     val now = remember { LocalDateTime.now() }
     val atCurrent = Periods.compareMonth(monthKey, Periods.currentMonthKey()) == 0
+    // 内容允许穿过悬浮底栏：底部留出足够内边距 + 渐隐遮罩
+    val barInset = floatingBottomBarInset()
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) {
@@ -203,7 +207,7 @@ fun OverviewScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = OriginDimens.pageBottomPadding),
+                    .padding(bottom = OriginDimens.pageBottomPadding + barInset),
             ) {
                 val meta = buildString {
                     append(Periods.formatPeriodRange(period))
@@ -245,12 +249,15 @@ fun OverviewScreen(
             }
         }
 
+        // 底部渐隐：内容滚到悬浮底栏下方时在栏上沿渐隐到画布色
+        BottomBarFadeScrim(Modifier.align(Alignment.BottomCenter))
+
         if (notice != null) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = barInset + 8.dp),
                 shadowElevation = 4.dp,
             ) {
                 Text(notice!!, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))

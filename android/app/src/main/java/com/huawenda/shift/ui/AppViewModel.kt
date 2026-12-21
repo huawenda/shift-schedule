@@ -122,7 +122,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return listOf("请填写姓名")
         if (trimmed.length > 12) return listOf("姓名请控制在 12 个字以内")
-        if (current.members.any { it.name == trimmed }) return listOf("「$trimmed」已经存在")
+        if (current.members.size >= com.huawenda.shift.domain.model.MAX_MEMBERS) {
+            return listOf("成员不能超过 ${com.huawenda.shift.domain.model.MAX_MEMBERS} 人")
+        }
+        if (current.members.any { it.name.trim().lowercase() == trimmed.lowercase() }) {
+            return listOf("「$trimmed」已经存在")
+        }
         val errors = com.huawenda.shift.domain.roster.RosterNormalizer.validateMembers(
             listOf(com.huawenda.shift.domain.roster.MemberDraft(null, trimmed, patternId)),
             current.patterns,
@@ -139,7 +144,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             position = position?.trim()?.ifEmpty { null },
             groupId = groupId,
         )
-        commit { it.copy(members = it.members + member, updatedAt = System.currentTimeMillis()) }
+        // 追加后按分组块重排：新成员落在所属分组末尾，不破坏「同组连续」约定
+        commit { cur ->
+            cur.copy(
+                members = com.huawenda.shift.domain.model.orderMembersByGroup(cur.members + member, cur.groups),
+                updatedAt = System.currentTimeMillis(),
+            )
+        }
         return emptyList()
     }
 }
