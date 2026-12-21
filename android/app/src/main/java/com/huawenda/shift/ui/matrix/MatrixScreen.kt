@@ -111,6 +111,8 @@ fun MatrixScreen(
     val c = AppTheme.colors
     val roster by vm.roster.collectAsState()
     val period = remember(monthKey) { Periods.getPeriod(monthKey) }
+    // 非当月时「今日」统计不适用：今日概览条只留等高占位
+    val atCurrentMonth = Periods.compareMonth(monthKey, Periods.currentMonthKey()) == 0
 
     var viewMode by rememberSaveable { mutableIntStateOf(0) } // 0 按班次，1 按姓名
     var groupFilter by rememberSaveable { mutableStateOf("__all__") }
@@ -238,7 +240,7 @@ fun MatrixScreen(
         Column(Modifier.fillMaxSize()) {
             AppTopBar(
                 monthKey = monthKey,
-                atCurrentMonth = Periods.compareMonth(monthKey, Periods.currentMonthKey()) == 0,
+                atCurrentMonth = atCurrentMonth,
                 onPrev = { onMonthChange(Periods.shiftMonth(monthKey, -1)) },
                 onNext = { onMonthChange(Periods.shiftMonth(monthKey, 1)) },
                 onToday = { onMonthChange(Periods.currentMonthKey()) },
@@ -269,7 +271,14 @@ fun MatrixScreen(
                     return@Column
                 }
 
-                SummaryBar(roster, visibleMembers, todayWorkday, overrideMap, onCellClick = { summaryDetail = it })
+                SummaryBar(
+                    roster = roster,
+                    members = visibleMembers,
+                    todayKey = todayWorkday,
+                    overrideMap = overrideMap,
+                    onCellClick = { summaryDetail = it },
+                    placeholder = !atCurrentMonth,
+                )
 
                 if (groups.isNotEmpty() || hasUngrouped) {
                     Spacer(Modifier.height(12.dp))

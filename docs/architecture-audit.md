@@ -210,6 +210,6 @@ minSdk = 26，已具备自适应图标（`mipmap-anydpi-v26/ic_launcher*.xml`）
 | C2 命名 | ✅ 已修复 | 全局统一为 `App*`：`AppTheme / AppDimens / AppColors / AppTypography / AppShapes / AppMotion / AppNavItem / AppBottomBar` 与 `AppTopBar / AppCard / AppButton / AppDialog / AppTextField…`；`WebComponents.kt` 拆分后随旧名移除，`Theme.kt` 的 `webColorScheme → appColorScheme` |
 | 文档系统 | ✅ 已建立 | `docs/README.md` 文档地图 + `architecture` / `domain-rules` / `data-and-backup` / `development` / `build-and-release` / `decisions` 六份新文档；「改什么同步哪份」见地图 §2 |
 
-**本轮后 Lint**：0 error / 15 warning（全部为版本提示：6 `NewerVersionAvailable` + 6 `GradleDependency` + 2 `AndroidGradlePluginVersion` + 1 `OldTargetApi`），无代码类警告。
+**本轮后 Lint**：在 `app/build.gradle.kts` 的 `lint { }` 关闭联网/升级提醒类检查（`GradleDependency`、`NewerVersionAvailable`、`AndroidGradlePluginVersion`、`OldTargetApi`）后为 **0 issue**；日常跑 `testDebugUnitTest`，lint 放在收尾或 CI（建议加 `--offline`，本机实测约 20 秒）。
 
 **仍待处理**：仪器化 Compose UI 测试（`androidTest`）可按需补充；长文件 `MemberSection.kt`（823 行）如继续增长可再拆。

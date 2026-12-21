@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,7 +96,7 @@ internal fun DayEditorDialog(
     var isLegal by remember { mutableStateOf(existing?.isLegal == true) }
     var leaveDuration by remember { mutableStateOf(existing?.leaveDuration ?: LeaveDuration.FULL) }
     // 0 = 班次，1 = 待办（待办改动立即生效，不走保存）
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     var todoText by remember { mutableStateOf("") }
     val canOt = OvertimeRules.canRecordOvertime(shift)
     val canLegal = OvertimeRules.canMarkLegal(shift)
@@ -151,12 +152,15 @@ internal fun DayEditorDialog(
                     )
                     Column(
                         modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(16.dp),
+                            // 中段整体（内容区 + 按钮区）固定高度：班次页 258 内容 + 116 按钮区 = 374；编辑已有记录时多一行「恢复默认」约 40
+                            // 内容区用 weight(1f) 自适应：待办页按钮区只按单个按钮设计，内容区自动补足，两页签弹层总高始终一致
+                            .fillMaxWidth()
+                            .height(if (existing != null) 414.dp else 374.dp),
                     ) {
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
                         if (tab == 1) {
-                            // 待办页：当天待办清单 + 新增（立即生效）
+                            // 待办页：顶部新增输入行，下方列表 / 空态铺满剩余高度
+                            Column(Modifier.fillMaxSize().padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AppTextField(
                                     value = todoText,
@@ -178,13 +182,18 @@ internal fun DayEditorDialog(
                             }
                             Spacer(Modifier.height(12.dp))
                             if (todos.isEmpty()) {
-                                AppEmptyBox("这一天还没有待办。")
+                                // 空态铺满剩余高度，与班次页视觉重量一致
+                                AppEmptyBox("这一天还没有待办。", Modifier.fillMaxWidth().weight(1f))
                             } else {
-                                todos.forEach { todo ->
-                                    TodoRow(todo = todo, onToggle = onToggleTodo, onRemove = onRemoveTodo)
+                                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                                    todos.forEach { todo ->
+                                        TodoRow(todo = todo, onToggle = onToggleTodo, onRemove = onRemoveTodo)
+                                    }
                                 }
                             }
+                            }
                         } else {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         // 班次 3×2
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ShiftType.ALL.chunked(3).forEach { rowShifts ->
@@ -309,28 +318,30 @@ internal fun DayEditorDialog(
                             }
                         }
 
-                        Spacer(Modifier.height(10.dp))
-                        // 法定节假日 tile：单行设置块
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(c.surfaceSelected)
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "法定节假日",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (canLegal) c.textPrimary else c.textDisabled,
-                                modifier = Modifier.weight(1f),
-                            )
-                            AppSegmented(
-                                options = listOf("否", "是"),
-                                selectedIndex = if (isLegal) 1 else 0,
-                                onSelect = { if (canLegal) isLegal = it == 1 },
-                            )
+                        // 法定节假日 tile：仅在可标记的班次（白/夜/白特/夜特/休息）显示；事假不显示
+                        if (canLegal) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(c.surfaceSelected)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "法定节假日",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.textPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AppSegmented(
+                                    options = listOf("否", "是"),
+                                    selectedIndex = if (isLegal) 1 else 0,
+                                    onSelect = { isLegal = it == 1 },
+                                )
+                            }
                         }
 
                         if (shift == ShiftType.LEAVE) {
@@ -353,10 +364,12 @@ internal fun DayEditorDialog(
                             }
                         }
                         }
+                        }
                     }
-                    AppDivider()
-                    Column(Modifier.fillMaxWidth().background(c.surfaceContainer).padding(16.dp)) {
+                        AppDivider()
+                        Column(Modifier.fillMaxWidth().background(c.surfaceContainer).padding(16.dp)) {
                         if (tab == 1) {
+                            // 待办页底部只有一个按钮，按钮区按单按钮高度设计，内容区自动吃掉多出的高度
                             AppButton(
                                 text = "完成",
                                 onClick = onDismiss,
@@ -396,6 +409,7 @@ internal fun DayEditorDialog(
                                         .padding(horizontal = 4.dp, vertical = 8.dp),
                                 )
                             }
+                        }
                         }
                     }
                 }

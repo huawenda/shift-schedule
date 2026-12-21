@@ -16,6 +16,7 @@
 ```
 
 - 完整构建/签名/CI 见 [build-and-release.md](build-and-release.md)。
+- 日常开发与真机验证用 `installDebug`（增量、可调试、堆栈有行号）；`assembleRelease` 只在发版或验证包体 / R8 时构建。debug 与当前 release 同为 debug keystore 签名，可直接互相覆盖安装。
 
 ## 2. 目录归位
 
@@ -113,7 +114,7 @@ JSON 是**手动构建**的（未用 `@Serializable`），加字段要同步 5 �
 ## 6. 常见坑（踩过的）
 
 - **状态栏/顶栏**：`AppTopBar` 自己 `statusBarsPadding` + 背景延伸；页面外层不要重复加 `statusBarsPadding`（否则顶部多出空白）。
-- **底栏**：概览/设置内容穿过悬浮底栏，用 `floatingBottomBarInset()` 计算底部留白并加 `BottomBarFadeScrim`；矩阵页仍裁剪在底栏之上。
+- **底栏**：概览/设置内容穿过悬浮底栏（胶囊不透明，自胶囊顶部略上方到屏幕下沿用 `BottomBarBottomFade` 线性渐隐），用 `floatingBottomBarInset()` 计算底部留白；矩阵页仍裁剪在底栏之上。
 - **弹层焦点**：清焦的 `LocalFocusManager` 要在 `Dialog` 内容内部取；`TextFieldCore` 处理外部点击清焦。
 - **等宽数字**：字阶默认带 `tnum`；手写 `Text` 若覆盖全部 style 要保留 `fontFeatureSettings = "tnum"`（用 `.copy(fontSize = …)` 不会丢）。
 - **remember 计算**：`roster` 相关的 map/统计用 `remember(roster, …)`，避免每次重组重算；人员配置页整页用 `LazyColumn`（排序与滚动性能需要）。

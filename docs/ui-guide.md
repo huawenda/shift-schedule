@@ -14,7 +14,7 @@
 4. 手机竖屏单列（411dp 基准）；页面左右边距 `pageMargin = 12dp`。
 5. 层级靠底色差 + 1dp 细线，不靠重阴影；卡片无投影。
 6. 全面屏：`enableEdgeToEdge()`；状态栏背景由页面顶栏延伸（`AppTopBar` 内部自带 `statusBarsPadding`），页面本体不再额外加状态栏内边距。
-7. 概览页与设置页允许内容穿过悬浮底栏，页面底部加 `BottomBarFadeScrim`；矩阵页裁剪在底栏之上。
+7. 概览页与设置页的内容穿过悬浮底栏直达屏幕最底部；悬浮胶囊保持不透明，仅在胶囊底边到屏幕下沿的窄条（约 29dp，与参考的 Telegram 底栏一致）加 `BottomBarBottomFade` 自上而下渐隐到画布色。矩阵页裁剪在底栏之上，不穿透。
 8. 点击空白统一由 `MainActivity` 的 `Surface.pointerInput` 清焦；弹层内输入框另由弹层自己处理（`TextFieldCore` 捕获外部点击）。
 
 ---
@@ -81,7 +81,7 @@
 |---|---|
 | 页面 | 左右 `pageMargin = 12`；块间距 `blockGap = 12`；底部 `24` |
 | 顶栏 `AppTopBar` | 高 56；月份胶囊高 36、箭头热区 32；图标按钮 36 |
-| 悬浮底栏 | 高 54、距上 6、距底 12、指示块内缩 4 |
+| 悬浮底栏 | 高 54、距上 6、距底 8、指示块内缩 2、单项左右内边距 24；胶囊宽度与选中块宽度随各项「图标 + 文本」自适应，整体水平居中、不等分定宽 |
 | 控件 | 控件高 36、按钮高 34、最小触控 48、图标按钮 36（热区 44） |
 | 圆角 | 卡片 10、面板 12、对话框 12、控件 6、小标记 3、子元素 4 |
 | 列表 | 行高 40、行左右 10、卡片内边距 12 |
@@ -98,10 +98,10 @@
 |---|---|---|
 | `ui/components/AppBars.kt` | `AppTopBar`、`AppPageHead`、`AppSectionHeader` | 顶栏（月份胶囊 + 主题切换）、页面标题块、分区标题 |
 | `ui/components/AppControls.kt` | `AppSegmented`、`AppButton`（`AppButtonKind`：Default / Primary / Danger / Quiet）、`AppTextField`、`AppSelectField`、`SelectOptionSheet` | 分段控件、按钮、输入框与下拉选择弹层 |
-| `ui/components/AppSurfaces.kt` | `AppCard`、`AppDivider`、`AppShiftPill`、`AppEmptyBox`、`AppDialog`、`AppDialogNotice`、`BottomBarFadeScrim`、`floatingBottomBarInset()` | 卡片、分隔线、班次药丸、空态、对话框与底栏渐隐 |
+| `ui/components/AppSurfaces.kt` | `AppCard`、`AppDivider`、`AppShiftPill`、`AppEmptyBox`、`AppDialog`、`AppDialogNotice`、`BottomBarBottomFade`、`floatingBottomBarInset()` | 卡片、分隔线、班次药丸、空态、对话框与底栏高度/渐隐 |
 | `ui/components/TextFieldCore.kt` | `TextFieldCore` | 统一输入内核（`AppTextField` 等复用它；弹层内输入框用外部点击清焦） |
 | `ui/components/GroupTabs.kt` | `GroupTabs` | 分组胶囊页签（成员区与矩阵筛选共用） |
-| `ui/components/BottomBar.kt` | `AppBottomBar`、`AppNavItem` | 底部悬浮胶囊导航（三项：全员矩阵 / 月度概览 / 设置） |
+| `ui/components/BottomBar.kt` | `AppBottomBar`、`AppNavItem` | 底部悬浮胶囊导航（三项：矩阵 / 概览 / 设置） |
 | `ui/theme/` | `AppTheme`、`AppColors`、`AppTypography`、`AppShapes`、`AppDimens`、`AppMotion`、`shiftTone` 等 | 主题与 token |
 
 > `ui/components` 与主题里同时留有 `Web*` / `Origin*` 两种前缀（历史命名），新增代码不必再引入第三种前缀。
@@ -114,8 +114,8 @@
 
 - **入口**：`MainActivity` 单 Activity + 自管 Tab 状态（未用 Navigation）；`ShiftApplication` 持有唯一的 `RosterRepository`；`ui/AppViewModel` 是唯一与仓库交互的入口。
 - **启动分支**：加载中 → 居中进度圈；`roster.members.isEmpty()` → `WizardScreen`（单步登录页：姓名 / 班序 / 岗位 + 「开始使用」，底部注明无需登录、数据只在本机）；否则进入三 Tab。
-- **月度概览**（默认页）：页头（标题 + 月份胶囊）→ 值班牌（深青块：当前 / 下一班与倒计时、本月六班天数、日期 + 农历 + 待办条数、节奏条）→ 个人月历（农历 / 节日角标、班次小色块、加班 / 法定 / 待办标记，点日期开改班弹层）→ 本月待办 → 四块统计（本月概览、加班分布条形图、薪资计算、每日明细）。
-- **全员矩阵**：页头 + 月份胶囊 → 今日概览条（白班 / 夜班 / 休息三格，点开看名单）→ 视图切换（按班次 / 按姓名）+ 分组页签 → 矩阵白板（姓名列 sticky、横向滚动、关闭回弹）→ 图例。点格子开改班弹层。
+- **月度概览**（默认页）：页头（标题 + 月份胶囊）→ 值班牌（深青块：当前 / 下一班与倒计时，标题行右侧显示今天日期 + 星期 + 农历 / 节日 → 节奏条）→ 个人月历（农历 / 节日角标、班次小色块、加班 / 法定 / 待办标记，点日期开改班弹层）→ 本月待办 → 四块统计（本月概览、加班分布条形图、薪资计算、每日明细）。
+- **全员矩阵**：页头 + 月份胶囊 → 今日概览条（白班 / 夜班 / 休息三格，点开看名单；翻到非当月时卡片保留，三格的数值 / 名单 / 操作行换成等高空占位且不可点）→ 视图切换（按班次 / 按姓名）+ 分组页签 → 矩阵白板（姓名列 sticky、横向滚动、关闭回弹）→ 图例。点格子开改班弹层。
 - **设置**：页头 + 「人员配置 / 个人资料」分段页签。人员配置 = 班序（内置 20 条常驻展开 + 自建班序）+ 成员（分组页签、成员卡、拖拽排序弹层、表格导入、分组管理）；个人资料 = 本人信息与薪资、外观（跟随系统 / 浅色 / 深色）、备份（导出 / 导入 v5）、清空数据（输入「清空」确认）、关于。
 - **底部导航**：`AppBottomBar` 三项胶囊，选中块滑动指示；概览与设置的内容可穿过底栏。
 

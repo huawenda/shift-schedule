@@ -22,8 +22,9 @@ object AppDimens {
     // 悬浮胶囊底部导航
     val floatingBarHeight = 54.dp
     val floatingBarTop = 6.dp
-    val floatingBarBottom = 12.dp
-    val floatingBarIndicatorInset = 4.dp
+    val floatingBarBottom = 8.dp
+    val floatingBarIndicatorInset = 2.dp
+    val floatingBarItemPadding = 24.dp
 
     // 按钮与控件
     val controlHeight = 36.dp

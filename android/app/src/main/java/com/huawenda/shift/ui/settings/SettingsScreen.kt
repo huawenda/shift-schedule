@@ -47,7 +47,6 @@ import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.domain.roster.SelfCommands
 import com.huawenda.shift.domain.period.MonthKey
 import com.huawenda.shift.ui.AppViewModel
-import com.huawenda.shift.ui.components.BottomBarFadeScrim
 import com.huawenda.shift.ui.components.AppButton
 import com.huawenda.shift.ui.components.AppButtonKind
 import com.huawenda.shift.ui.components.AppCard
@@ -60,6 +59,7 @@ import com.huawenda.shift.ui.components.AppSegmented
 import com.huawenda.shift.ui.components.AppSelectField
 import com.huawenda.shift.ui.components.AppTextField
 import com.huawenda.shift.ui.components.AppTopBar
+import com.huawenda.shift.ui.components.BottomBarBottomFade
 import com.huawenda.shift.ui.components.floatingBottomBarInset
 import com.huawenda.shift.ui.theme.AppDimens
 import com.huawenda.shift.ui.theme.AppTheme
@@ -125,8 +125,8 @@ fun SettingsScreen(
                 PersonnelTab(roster, vm, toast, header = pageHead)
             }
         }
-        // 底部渐隐：内容滚到悬浮底栏下方时在栏上沿渐隐到画布色
-        BottomBarFadeScrim(Modifier.align(Alignment.BottomCenter))
+        // 底栏下方窄条渐隐：露在悬浮胶囊下面的内容渐隐到画布色
+        BottomBarBottomFade(Modifier.align(Alignment.BottomCenter))
     }
 }
 

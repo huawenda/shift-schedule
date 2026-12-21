@@ -120,14 +120,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** 底部胶囊顺序与 Web 移动端一致：全员矩阵 / 月度概览 / 设置；默认落在月度概览。 */
+/** 底部胶囊顺序与 Web 移动端一致：矩阵 / 概览 / 设置；默认落在概览。 */
 private enum class MainTab(
     val label: String,
     val icon: ImageVector,
     val selectedIcon: ImageVector,
 ) {
-    Matrix("全员矩阵", Icons.AutoMirrored.Outlined.List, Icons.AutoMirrored.Filled.List),
-    Overview("月度概览", Icons.Outlined.DateRange, Icons.Filled.DateRange),
+    Matrix("矩阵", Icons.AutoMirrored.Outlined.List, Icons.AutoMirrored.Filled.List),
+    Overview("概览", Icons.Outlined.DateRange, Icons.Filled.DateRange),
     Settings("设置", Icons.Outlined.Settings, Icons.Filled.Settings),
 }
 

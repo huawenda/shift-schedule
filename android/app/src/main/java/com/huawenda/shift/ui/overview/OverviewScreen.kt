@@ -41,7 +41,6 @@ import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.domain.stats.MonthStats
 import com.huawenda.shift.domain.stats.StatsCalculator
 import com.huawenda.shift.ui.AppViewModel
-import com.huawenda.shift.ui.components.BottomBarFadeScrim
 import com.huawenda.shift.ui.components.AppButton
 import com.huawenda.shift.ui.components.AppButtonKind
 import com.huawenda.shift.ui.components.AppDialog
@@ -49,6 +48,7 @@ import com.huawenda.shift.ui.components.AppDialogNotice
 import com.huawenda.shift.ui.components.AppEmptyBox
 import com.huawenda.shift.ui.components.AppPageHead
 import com.huawenda.shift.ui.components.AppTopBar
+import com.huawenda.shift.ui.components.BottomBarBottomFade
 import com.huawenda.shift.ui.components.floatingBottomBarInset
 import com.huawenda.shift.ui.theme.AppDimens
 import com.huawenda.shift.ui.theme.AppTheme
@@ -151,7 +151,7 @@ fun OverviewScreen(
                         AppEmptyBox("还没有设置本人")
                     }
                 } else {
-                    ValuePlaque(roster, self, period, monthStats, now)
+                    ValuePlaque(roster, self, period, now)
                     Spacer(Modifier.height(AppDimens.blockGap))
                     MonthCalendar(
                         roster = roster,
@@ -174,8 +174,8 @@ fun OverviewScreen(
             }
         }
 
-        // 底部渐隐：内容滚到悬浮底栏下方时在栏上沿渐隐到画布色
-        BottomBarFadeScrim(Modifier.align(Alignment.BottomCenter))
+        // 底栏下方窄条渐隐：露在悬浮胶囊下面的内容渐隐到画布色
+        BottomBarBottomFade(Modifier.align(Alignment.BottomCenter))
 
         if (notice != null) {
             Surface(

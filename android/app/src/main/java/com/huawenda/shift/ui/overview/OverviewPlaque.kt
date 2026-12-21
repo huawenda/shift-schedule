@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -27,8 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huawenda.shift.domain.calendar.LunarMeta
@@ -39,7 +42,6 @@ import com.huawenda.shift.domain.model.ShiftType
 import com.huawenda.shift.domain.period.Period
 import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.domain.shift.CurrentShift
-import com.huawenda.shift.domain.stats.MonthStats
 import com.huawenda.shift.ui.theme.AppDimens
 import com.huawenda.shift.ui.theme.AppTheme
 import com.huawenda.shift.ui.theme.plaqueShiftDot
@@ -48,7 +50,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: MonthStats?, now: LocalDateTime) {
+internal fun ValuePlaque(roster: Roster, self: Member, period: Period, now: LocalDateTime) {
     val c = AppTheme.colors
     val current = CurrentShift.currentWindow(roster, self, now)
     val next = CurrentShift.nextWindow(roster, self, now)
@@ -75,11 +77,32 @@ internal fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: Mo
                         .weight(1f)
                         .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
                 ) {
-                    Text(
-                        if (current != null) "正在进行" else "下一班",
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
-                        color = c.plaqueMuted,
-                    )
+                    // 标题行：下一班（左）+ 今天日期（右）
+                    val todayLine = buildAnnotatedString {
+                        withStyle(SpanStyle(color = c.plaqueMuted)) { append("今天 ") }
+                        withStyle(SpanStyle(color = c.plaqueText, fontWeight = FontWeight.Bold)) {
+                            append("${today.monthValue}/${today.dayOfMonth} 周${DateUtils.weekdayLabel(todayKey)}")
+                        }
+                        if (todayMeta.isNotBlank()) {
+                            withStyle(SpanStyle(color = c.plaqueMuted)) { append(" · $todayMeta") }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (current != null) "正在进行" else "下一班",
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
+                            color = c.plaqueMuted,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            todayLine,
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Spacer(Modifier.height(4.dp))
                     if (working != null) {
                         Text(
@@ -90,9 +113,9 @@ internal fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: Mo
                         )
                         Spacer(Modifier.height(6.dp))
                         val rangeText = if (current != null) {
-                            "${working.start.format(HM)} – ${working.end.format(HM)} · ${working.shift.durationHours()} 小时"
+                            "${working.start.format(HM)} – ${working.end.format(HM)}"
                         } else {
-                            "${working.date.takeLast(5).replace('-', '/')} · ${working.start.format(HM)} 开始 · ${working.shift.durationHours()} 小时"
+                            "${working.date.takeLast(5).replace('-', '/')} · ${working.start.format(HM)} 开始"
                         }
                         Text(
                             rangeText,
@@ -165,73 +188,6 @@ internal fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: Mo
                 }
             }
             HorizontalDivider(thickness = 0.5.dp, color = c.plaqueLine)
-            // 本月六格
-            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
-                Text(
-                    "本月",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
-                    color = c.plaqueMuted,
-                )
-                Spacer(Modifier.height(8.dp))
-                val cells = listOf(
-                    Triple("白班", stats?.days?.day, ShiftType.DAY),
-                    Triple("夜班", stats?.days?.night, ShiftType.NIGHT),
-                    Triple("休息", stats?.days?.rest, ShiftType.REST),
-                    Triple("白特", stats?.days?.daySpecial, ShiftType.DAY_SPECIAL),
-                    Triple("夜特", stats?.days?.nightSpecial, ShiftType.NIGHT_SPECIAL),
-                    Triple("法定", stats?.days?.legal, null as ShiftType?),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    cells.chunked(3).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { (label, value, shift) ->
-                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier
-                                            .size(8.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(
-                                                if (shift != null) plaqueShiftDot(shift) else c.warningSolid,
-                                            ),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        fmtDays(value ?: 0.0),
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontSize = 20.sp,
-                                            lineHeight = 22.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        color = c.plaqueText,
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(label, style = MaterialTheme.typography.labelSmall, color = c.plaqueMuted, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("今天 ", style = MaterialTheme.typography.labelMedium, color = c.plaqueMuted)
-                    Text(
-                        "${today.monthValue}/${today.dayOfMonth} 周${DateUtils.weekdayLabel(todayKey)}",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = c.plaqueText,
-                    )
-                    if (todayMeta.isNotBlank()) {
-                        Text(
-                            " · $todayMeta",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.plaqueMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(thickness = 0.5.dp, color = c.plaqueLine)
             // 整期节奏条
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -282,11 +238,6 @@ internal fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: Mo
             }
         }
     }
-}
-
-internal fun ShiftType.durationHours(): Int = when (this) {
-    ShiftType.DAY, ShiftType.NIGHT, ShiftType.DAY_SPECIAL, ShiftType.NIGHT_SPECIAL -> 12
-    ShiftType.REST, ShiftType.LEAVE -> 0
 }
 
 internal val HM = DateTimeFormatter.ofPattern("HH:mm")

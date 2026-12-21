@@ -111,7 +111,7 @@ UI 事件 → AppViewModel.commit { RosterCommands.xxx(cur, ...) }
 
 - 单 Activity，无 Navigation 库：`MainActivity` 自管三 Tab 状态与共享的 `monthKey`（所有一级页同步翻月）。
 - 顶栏统一由 `AppTopBar`（概览 / 矩阵 / 设置）提供月份胶囊与主题切换；页面内容组件见 [ui-guide.md](ui-guide.md)。
-- 底部导航 `AppBottomBar`（悬浮胶囊，三项，选中块滑动指示）；概览与设置内容可穿过底栏并加 `BottomBarFadeScrim`；矩阵页裁剪在底栏之上。
+- 底部导航 `AppBottomBar`（悬浮胶囊，三项，选中块滑动指示）；概览与设置内容穿过悬浮底栏直达屏幕底部（胶囊不透明，自胶囊顶部略上方到屏幕下沿用 `BottomBarBottomFade` 线性渐隐）；矩阵页裁剪在底栏之上。
 - 设置页两个分段页签：人员配置（`PersonnelTab`）与个人资料（ProfileTab）。
 
 ## 6. 依赖与版本（`android/gradle/libs.versions.toml`）

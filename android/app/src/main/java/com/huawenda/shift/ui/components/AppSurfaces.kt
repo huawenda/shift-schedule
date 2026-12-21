@@ -257,24 +257,23 @@ fun floatingBottomBarInset(): Dp {
 }
 
 /**
- * 底部渐隐遮罩：页面内容可以滚到悬浮导航栏下面（穿过底部栏），
- * 在导航栏上沿之前的 26dp 内由透明渐隐到画布色，栏体及以下为不透明画布色，避免内容从栏边缘生硬露出。
+ * 底栏下方渐隐：从悬浮胶囊顶部略上方（中线往上多 28dp）开始，一直到屏幕最下沿；
+ * 自胶囊上缘起内容便逐渐变淡，越往下越接近画布色。
  */
 @Composable
-fun BottomBarFadeScrim(modifier: Modifier = Modifier) {
+fun BottomBarBottomFade(modifier: Modifier = Modifier) {
     val c = AppTheme.colors
-    val barTotal = floatingBottomBarInset()
-    val fade = 26.dp
-    val total = barTotal + fade
+    val strip = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        AppDimens.floatingBarBottom + AppDimens.floatingBarHeight / 2 + 28.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(total)
+            .height(strip)
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
                         0f to c.canvas.copy(alpha = 0f),
-                        fade / total to c.canvas,
+                        0.55f to c.canvas.copy(alpha = 0.5f),
                         1f to c.canvas,
                     ),
                 ),
