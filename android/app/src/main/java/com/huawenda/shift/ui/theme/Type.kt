@@ -2,24 +2,45 @@ package com.huawenda.shift.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.huawenda.shift.R
 
-// 系统默认字体先行；后续内置 vivo Sans 时替换 FontFamily 即可（见 docs/originos-design-system.md §3）。
-private val AppFont = FontFamily.Default
+/** vivo Sans（4 个字重内置；授权见 assets/licenses/vivo_sans_license.txt） */
+val VivoSans = FontFamily(
+    Font(R.font.vivo_sans_regular, FontWeight.Normal),
+    Font(R.font.vivo_sans_medium, FontWeight.Medium),
+    Font(R.font.vivo_sans_demibold, FontWeight.SemiBold),
+    Font(R.font.vivo_sans_bold, FontWeight.Bold),
+)
+
 private val tnum = TextStyle(fontFeatureSettings = "tnum")
 
+private fun style(size: Int, line: Int, weight: FontWeight, tabular: Boolean = false) =
+    TextStyle(
+        fontFamily = VivoSans,
+        fontWeight = weight,
+        fontSize = size.sp,
+        lineHeight = line.sp,
+    ).let { if (tabular) it + tnum else it }
+
+/** 字阶与 Web 端 tokens.scss 对齐：页面标题 26 / 分区 17 / 控件 13–14 / 标签 11–12 / 角标 10。 */
 val OriginTypography = Typography(
-    displayLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Light, fontSize = 44.sp, lineHeight = 52.sp) + tnum,
-    displayMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 40.sp) + tnum,
-    headlineSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp),
-    titleLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 24.sp),
-    titleSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp),
-    bodyLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp),
-    labelLarge = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontFamily = AppFont, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp),
+    displayLarge = style(44, 52, FontWeight.Bold, tabular = true),
+    displayMedium = style(34, 40, FontWeight.Bold, tabular = true),
+    displaySmall = style(28, 34, FontWeight.Bold, tabular = true),
+    headlineLarge = style(28, 36, FontWeight.SemiBold),
+    headlineMedium = style(26, 34, FontWeight.SemiBold),
+    headlineSmall = style(26, 34, FontWeight.SemiBold),
+    titleLarge = style(17, 24, FontWeight.SemiBold),
+    titleMedium = style(16, 24, FontWeight.SemiBold),
+    titleSmall = style(14, 22, FontWeight.SemiBold),
+    bodyLarge = style(16, 24, FontWeight.Normal),
+    bodyMedium = style(14, 22, FontWeight.Normal),
+    bodySmall = style(12, 18, FontWeight.Normal),
+    labelLarge = style(14, 20, FontWeight.Medium),
+    labelMedium = style(12, 16, FontWeight.Medium),
+    labelSmall = style(11, 14, FontWeight.Medium),
 )

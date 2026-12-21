@@ -8,6 +8,7 @@
 |---|---|
 | 根目录 web / 桌面（`src/`、`desktop/`） | [DESIGN.md](DESIGN.md)、[README.md](README.md) |
 | 小程序（`miniapp-uni/`） | [miniapp-uni/DESIGN.md](miniapp-uni/DESIGN.md)、[miniapp-uni/DEVELOPMENT.md](miniapp-uni/DEVELOPMENT.md) |
+| Android 原生（`android/`） | [docs/android-ui-design.md](docs/android-ui-design.md)、[docs/android-layout.md](docs/android-layout.md)、[docs/originos-design-system.md](docs/originos-design-system.md) |
 
 ## 硬规则
 

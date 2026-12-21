@@ -25,6 +25,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _roster = MutableStateFlow(Roster())
     val roster: StateFlow<Roster> = _roster.asStateFlow()
 
+    private val prefs = application.getSharedPreferences("shift_prefs", android.content.Context.MODE_PRIVATE)
+    private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
+    /** "system" | "light" | "dark" */
+    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: String) {
+        prefs.edit().putString("theme_mode", mode).apply()
+        _themeMode.value = mode
+    }
+
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 

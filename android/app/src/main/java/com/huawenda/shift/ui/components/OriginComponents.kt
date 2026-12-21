@@ -5,15 +5,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
@@ -29,8 +34,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,10 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.huawenda.shift.domain.model.ShiftType
-import com.huawenda.shift.ui.theme.DarkColors
 import com.huawenda.shift.ui.theme.OriginDimens
+import com.huawenda.shift.ui.theme.OriginMotion
 import com.huawenda.shift.ui.theme.OriginTheme
+import com.huawenda.shift.ui.theme.shiftTone
 
 /** 顶栏：64dp 高，可选返回圆钮与尾部操作 */
 @Composable
@@ -93,20 +100,20 @@ fun CircleIconButton(
     filled: Boolean = false,
 ) {
     val c = OriginTheme.colors
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.size(OriginDimens.iconButtonSize),
-        shape = CircleShape,
-        color = if (filled) (if (enabled) c.brand else c.brandDisabled) else c.surfaceVariant,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = if (filled) Color.White else if (enabled) c.textPrimary else c.textDisabled,
-                modifier = Modifier.size(20.dp),
-            )
+    Box(modifier = modifier.size(OriginDimens.iconButtonTouch).clip(CircleShape).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier.size(OriginDimens.iconButtonSize),
+            shape = CircleShape,
+            color = if (filled) (if (enabled) c.brand else c.brandDisabled) else c.surfaceVariant,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    icon,
+                    contentDescription = contentDescription,
+                    tint = if (filled) Color.White else if (enabled) c.textPrimary else c.textDisabled,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -117,7 +124,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Compos
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = OriginDimens.sectionTitleIndent, end = OriginDimens.pageMargin, top = 20.dp, bottom = 10.dp),
+            .padding(start = OriginDimens.sectionTitleIndent, end = OriginDimens.pageMargin, top = OriginDimens.sectionTitleTop, bottom = OriginDimens.sectionTitleBottom),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = MaterialTheme.typography.labelMedium, color = c.textSecondary, modifier = Modifier.weight(1f))
@@ -159,9 +166,11 @@ fun ListRow(
     showChevron: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    titleColor: Color = OriginTheme.colors.textPrimary,
+    chevronColor: Color = OriginTheme.colors.textTertiary,
 ) {
     val c = OriginTheme.colors
-    val textColor = if (enabled) c.textPrimary else c.textDisabled
+    val textColor = if (enabled) titleColor else c.textDisabled
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -186,8 +195,45 @@ fun ListRow(
         }
         if (trailing != null) trailing()
         if (showChevron) {
-            Text("›", style = MaterialTheme.typography.titleLarge, color = c.textTertiary, modifier = Modifier.padding(start = 6.dp))
+            Icon(
+                Icons.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = chevronColor,
+                modifier = Modifier.padding(start = 2.dp).size(20.dp),
+            )
         }
+    }
+}
+
+/** 添加行（布局规范 §5.4）：54dp 高，brand 色「＋ 文案」，整行可点。 */
+@Composable
+fun OriginAddRow(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = OriginTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = OriginDimens.rowHeight)
+            .clickable(onClick = onClick)
+            .padding(horizontal = OriginDimens.rowHorizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.Add,
+            contentDescription = null,
+            tint = c.brand,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            color = c.brand,
+        )
     }
 }
 
@@ -195,12 +241,12 @@ fun ListRow(
 fun RowDivider(indent: androidx.compose.ui.unit.Dp = OriginDimens.rowHorizontalPadding) {
     HorizontalDivider(
         modifier = Modifier.padding(start = indent),
-        thickness = 1.dp,
+        thickness = 0.5.dp,
         color = OriginTheme.colors.divider,
     )
 }
 
-/** 分段页签：灰槽 + 白色选中胶囊（实测 66×30dp 每段，这里建议高度 34dp 兼顾热区） */
+/** 分段页签：灰槽 + 滑动的白色选中胶囊（OriginOS §9.3），热区高度 40dp */
 @Composable
 fun SegmentedTabs(
     options: List<String>,
@@ -209,56 +255,59 @@ fun SegmentedTabs(
     modifier: Modifier = Modifier,
 ) {
     val c = OriginTheme.colors
-    Row(
+    val thumbColor = if (c == com.huawenda.shift.ui.theme.DarkColors) c.surfaceSelected else c.surface
+    Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(c.surfaceContainer)
-            .padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .height(OriginDimens.segmentHeight),
+        shape = RoundedCornerShape(50),
+        color = c.surfaceContainer,
     ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val segmentWidth = maxWidth / options.size
+            val offset by animateDpAsState(
+                targetValue = segmentWidth * selectedIndex.coerceIn(0, options.lastIndex),
+                animationSpec = OriginMotion.springDefaultDp,
+                label = "segmentThumb",
+            )
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 32.dp)
+                    .offset(x = offset)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .padding(OriginDimens.segmentInset)
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) c.surface else Color.Transparent)
-                    .clickable { onSelect(index) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) c.textPrimary else c.textSecondary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
+                    .background(thumbColor),
+            )
+            Row(Modifier.fillMaxSize()) {
+                options.forEachIndexed { index, label ->
+                    val selected = index == selectedIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .clickable { if (!selected) onSelect(index) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selected) c.textPrimary else c.textSecondary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
+                }
             }
         }
-    }
-}
-
-data class ShiftTone(val bg: Color, val ink: Color)
-
-/** 班次六色（浅 / 深两套，与设计系统文档 §2 一致） */
-@Composable
-fun shiftTone(shift: ShiftType): ShiftTone {
-    val dark = OriginTheme.colors == DarkColors
-    return when (shift) {
-        ShiftType.DAY -> if (dark) ShiftTone(Color(0xFF10344A), Color(0xFF8FD8F5)) else ShiftTone(Color(0xFFDFF3FF), Color(0xFF02689F))
-        ShiftType.NIGHT -> if (dark) ShiftTone(Color(0xFF1B3358), Color(0xFFA9C8F2)) else ShiftTone(Color(0xFF1E3A5F), Color(0xFFEEF4FB))
-        ShiftType.REST -> if (dark) ShiftTone(Color(0xFF10382A), Color(0xFF7FD9A8)) else ShiftTone(Color(0xFFDCFCE7), Color(0xFF047857))
-        ShiftType.DAY_SPECIAL -> if (dark) ShiftTone(Color(0xFF3D3110), Color(0xFFF0C66E)) else ShiftTone(Color(0xFFFFF0C2), Color(0xFFB45309))
-        ShiftType.NIGHT_SPECIAL -> if (dark) ShiftTone(Color(0xFF3D2113), Color(0xFFF0A172)) else ShiftTone(Color(0xFFFDE7C7), Color(0xFF9A3412))
-        ShiftType.LEAVE -> if (dark) ShiftTone(Color(0xFF262B31), Color(0xFFB6BFC9)) else ShiftTone(Color(0xFFE5E7EB), Color(0xFF475467))
     }
 }
 
 /** 班次色块：圆角 12dp，单字显示（矩阵 / 图例 / 选项共用） */
 @Composable
 fun ShiftChip(
-    shift: ShiftType,
+    shift: com.huawenda.shift.domain.model.ShiftType,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     showLabel: Boolean = false,
@@ -284,38 +333,6 @@ fun ShiftChip(
             fontSize = if (showLabel) 14.sp else 12.sp,
             maxLines = 1,
         )
-    }
-}
-
-/** 月份导航行：‹ 2026 年 12 月 › + 非本期时显示「回到本期」 */
-@Composable
-fun MonthNavRow(monthKey: com.huawenda.shift.domain.period.MonthKey, isCurrent: Boolean, onPrev: () -> Unit, onNext: () -> Unit, onToday: () -> Unit) {
-    val c = OriginTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onPrev) {
-            Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowLeft, contentDescription = "上一月", tint = c.textPrimary)
-        }
-        Text(
-            com.huawenda.shift.domain.period.Periods.formatMonthTitle(monthKey),
-            style = MaterialTheme.typography.titleMedium,
-            color = c.textPrimary,
-            modifier = Modifier.weight(1f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        IconButton(onClick = onNext) {
-            Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowRight, contentDescription = "下一月", tint = c.textPrimary)
-        }
-        if (!isCurrent) {
-            Text(
-                "回到本期",
-                style = MaterialTheme.typography.labelLarge,
-                color = c.brand,
-                modifier = Modifier.padding(horizontal = 8.dp).clickable(onClick = onToday),
-            )
-        }
     }
 }
 
@@ -377,7 +394,7 @@ fun OriginSecondaryButton(
 
 @Composable
 fun OutlineCardBorder(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = OriginTheme.colors.surface, border = BorderStroke(1.dp, OriginTheme.colors.divider)) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = OriginTheme.colors.surface, border = BorderStroke(0.5.dp, OriginTheme.colors.divider)) {
         content()
     }
 }

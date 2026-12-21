@@ -1,6 +1,8 @@
 package com.huawenda.shift.ui.wizard
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,8 +44,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.huawenda.shift.domain.pattern.Patterns
 import com.huawenda.shift.ui.AppViewModel
+import com.huawenda.shift.ui.components.OriginLargeHeader
 import com.huawenda.shift.ui.components.OriginPrimaryButton
 import com.huawenda.shift.ui.components.OriginSecondaryButton
+import com.huawenda.shift.ui.components.OriginTextField
 import com.huawenda.shift.ui.components.OriginTopBar
 import com.huawenda.shift.ui.components.SectionCard
 import com.huawenda.shift.ui.components.SectionTitle
@@ -63,7 +69,7 @@ fun WizardScreen(viewModel: AppViewModel) {
 
     Box(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
-            OriginTopBar(
+            OriginLargeHeader(
                 title = "开始使用",
                 subtitle = "第 ${step + 1} / 3 步 · " + when (step) {
                     0 -> "填写你自己"
@@ -71,6 +77,21 @@ fun WizardScreen(viewModel: AppViewModel) {
                     else -> "确认并进入"
                 },
             )
+            Row(
+                modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(3) { i ->
+                    Box(
+                        Modifier
+                            .height(6.dp)
+                            .width(if (i == step) 22.dp else 6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (i <= step) OriginTheme.colors.brand else OriginTheme.colors.divider)
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -82,29 +103,23 @@ fun WizardScreen(viewModel: AppViewModel) {
                         SectionTitle("本人信息")
                         SectionCard {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedTextField(
+                                OriginTextField(
                                     value = selfName,
                                     onValueChange = { if (it.length <= 12) selfName = it },
-                                    label = { Text("姓名") },
-                                    singleLine = true,
+                                    label = "姓名",
+                                    placeholder = "你的名字",
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 PatternDropdown("班序", selfPattern, patternOptions) { selfPattern = it }
-                                OutlinedTextField(
+                                OriginTextField(
                                     value = selfPosition,
                                     onValueChange = { if (it.length <= 12) selfPosition = it },
-                                    label = { Text("岗位（可选）") },
-                                    singleLine = true,
+                                    label = "岗位（可选）",
+                                    placeholder = "如 班长 / PNP",
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
-                        Text(
-                            "个人日历只显示你本人；之后在「设置 → 个人资料」还能改姓名、班序和薪资。",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.textSecondary,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                        )
                     }
                     1 -> {
                         SectionTitle("同事（可跳过）")
@@ -112,11 +127,11 @@ fun WizardScreen(viewModel: AppViewModel) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 colleagues.forEachIndexed { index, person ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        OutlinedTextField(
+                                        OriginTextField(
                                             value = person.name,
                                             onValueChange = { if (it.length <= 12) colleagues[index] = person.copy(name = it) },
-                                            label = { Text("姓名") },
-                                            singleLine = true,
+                                            label = "姓名",
+                                            placeholder = "同事",
                                             modifier = Modifier.weight(1f),
                                         )
                                         Spacer(Modifier.padding(horizontal = 4.dp))
@@ -155,7 +170,7 @@ fun WizardScreen(viewModel: AppViewModel) {
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (step > 0) {
@@ -213,12 +228,16 @@ fun PatternDropdown(
         Surface(
             onClick = { expanded = true },
             shape = RoundedCornerShape(12.dp),
-            color = c.surfaceVariant,
+            color = c.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Text(label, style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-                Text(selected, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+                    Spacer(Modifier.height(2.dp))
+                    Text(selected, style = MaterialTheme.typography.bodyLarge, color = c.textPrimary, fontWeight = FontWeight.Medium)
+                }
+                Text("▾", style = MaterialTheme.typography.labelLarge, color = c.textTertiary)
             }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
