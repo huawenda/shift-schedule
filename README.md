@@ -1,7 +1,7 @@
 # 昼夜 · 个人倒班记录本（Android）
 
 离线、无账号的个人倒班记录 App，Kotlin + Jetpack Compose 原生实现，工程在 `android/`。
-界面按 vivo OriginOS 风格设计，支持浅色 / 深色（跟随系统或手动切换）。
+界面复刻 Web 移动端版式，支持浅色 / 深色（跟随系统或手动切换）。
 
 ## 功能
 
@@ -17,7 +17,7 @@
 - 班次：白 / 夜 / 休 / 白特 / 夜特 / 事假。
 - 加班：可记在白 / 夜 / 白特 / 夜特，0.5h 步进、上限 24h；加班费 1.5 / 2 / 3 倍三档；夜班津贴 15 元 / 夜。
 - 法定：可标在工作日与休息日；事假：半天 4h / 一天 8h，按小时扣款。
-- 统计：月计薪天数 21.75、每天 8h；薪资四项以字符串保存、`BigDecimal` 计算。
+- 统计：月计薪天数 21.75、每天 8h；薪资四项以字符串保存，金额按 `Double` + 分位舍入（`StatsCalculator.roundMoney`）计算。
 - 备份：固定版本 **v5**（JSON），只接受 v5。
 - 个人日历只显示本人；同事仅用于全员矩阵。
 - 规则实现全部在 `android/app/src/main/java/com/huawenda/shift/domain/`，以 JVM 单测为准。
@@ -31,16 +31,15 @@ cd android
 ./gradlew.bat testDebugUnitTest     # JVM 单测
 ./gradlew.bat assembleDebug          # debug APK
 ./gradlew.bat installDebug           # 安装到已连接设备
-./gradlew.bat assembleRelease        # release 包（需签名）
+./gradlew.bat assembleRelease        # release 包（已开启 R8 + 资源压缩）
 ```
 
+- 可选发布签名：在 `android/keystore.properties` 写入 `storeFile` / `storePassword` / `keyAlias` / `keyPassword`（不入库），`assembleRelease` 会直接产出已签名包；未配置时产出未签名包。
 - 包名 `com.huawenda.shift`，minSdk 26，compileSdk / targetSdk 36。
 - 单测在 `android/app/src/test/java/com/huawenda/shift/`；`android/tools/gen-lunar-data.mjs` 是可选的农历数据生成工具（1900–2100），需临时 `npm install --no-save lunar-javascript`，不参与 Gradle 构建。
 
 ## 文档
 
 - [AGENTS.md](AGENTS.md) — 开发前必读与硬规则
-- [docs/android-ui-design.md](docs/android-ui-design.md) — UI 设计基线
-- [docs/android-layout.md](docs/android-layout.md) — 布局规范 v2.0
-- [docs/originos-design-system.md](docs/originos-design-system.md) — 可复用的 OriginOS 风格设计系统
-- `docs/android-ref/`、`docs/originos-ref/` — 真机参考截图
+- [docs/ui-guide.md](docs/ui-guide.md) — Android UI 现状说明（Web 移动端复刻：token、组件、页面结构）
+- [docs/architecture-audit.md](docs/architecture-audit.md) — 2026-12-21 架构审查报告（问题清单与处理顺序）

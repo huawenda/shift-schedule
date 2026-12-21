@@ -6,11 +6,13 @@
 
 | 改动范围 | 必读文档 |
 |---|---|
-| Android 原生（`android/`） | [docs/android-ui-design.md](docs/android-ui-design.md)、[docs/android-layout.md](docs/android-layout.md)、[docs/originos-design-system.md](docs/originos-design-system.md) |
+| 全部（`android/`） | [docs/ui-guide.md](docs/ui-guide.md)（UI 现状：token、组件、页面结构）、[docs/architecture-audit.md](docs/architecture-audit.md)（已知问题与处理顺序） |
+
+界面已放弃 OriginOS 方向，按 Web 移动端复刻；视觉以 `ui/theme/` token 为准。
 
 ## 硬规则
 
-1. **每次开发前必须先读上表对应的文档**，再动代码；业务口径以 `domain/` 与 JVM 单测为准。
+1. **每次开发前先读上表文档**，再动代码；业务口径以 `domain/` 与 JVM 单测为准。
 2. **样式只从 token 取**：颜色、字号、间距、圆角、动效一律从 `ui/theme/` 取，页面与组件里不准硬写 hex / 字号 / 圆角。
 3. **复用阈值 ≥ 2**：同一展示形式出现两次就抽组件或公共 Composable，禁止在页面里复制一套。
 4. **目录归位**：页面进 `ui/overview|matrix|settings|wizard/`，可复用组件进 `ui/components/`，Token 进 `ui/theme/`，纯规则进 `domain/`，持久化与文件读写进 `data/`。
