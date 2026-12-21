@@ -86,6 +86,8 @@ import com.huawenda.shift.domain.roster.RosterCommands
 import com.huawenda.shift.domain.roster.RosterNormalizer
 import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.ui.AppViewModel
+import com.huawenda.shift.ui.components.GroupTab
+import com.huawenda.shift.ui.components.GroupTabs
 import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebDialog
@@ -257,26 +259,17 @@ fun PersonnelTab(
                     // 分组页签（可横向滚动）+ 右侧图标按钮：分组管理（齿轮）/ 新建分组（加号）
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(c.surfaceContainer)
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val totalCount = roster.members.size
-                                MemberTab("全部", totalCount, activeFilter == FILTER_ALL) { filter = FILTER_ALL }
+                            // 分组页签：浅灰槽宽度随页签数量收缩，可横向滚动
+                            val tabs = buildList {
+                                add(GroupTab(FILTER_ALL, "全部", roster.members.size))
                                 groups.forEach { g ->
-                                    val count = roster.members.count { it.groupId == g.id }
-                                    MemberTab(g.name, count, activeFilter == g.id) { filter = g.id }
+                                    add(GroupTab(g.id, g.name, roster.members.count { it.groupId == g.id }))
                                 }
                                 if (hasUngrouped) {
-                                    val count = roster.members.count { m -> groups.none { it.id == m.groupId } }
-                                    MemberTab("未分组", count, activeFilter == FILTER_UNGROUPED) { filter = FILTER_UNGROUPED }
+                                    add(GroupTab(FILTER_UNGROUPED, "未分组", roster.members.count { m -> groups.none { it.id == m.groupId } }))
                                 }
                             }
+                            GroupTabs(tabs = tabs, selectedId = activeFilter, onSelect = { filter = it })
                         }
                         Spacer(Modifier.width(8.dp))
                         if (groups.isNotEmpty()) {
@@ -1044,31 +1037,6 @@ private fun GroupIconButton(
             tint = if (primary) c.brand else c.textSecondary,
             modifier = Modifier.size(18.dp),
         )
-    }
-}
-
-@Composable
-private fun MemberTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val c = OriginTheme.colors
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) c.surface else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = if (selected) c.textPrimary else c.textSecondary,
-            maxLines = 1,
-        )
-        Spacer(Modifier.width(5.dp))
-        Text("$count", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = c.textTertiary)
     }
 }
 

@@ -86,6 +86,8 @@ import com.huawenda.shift.domain.roster.RosterCommands
 import com.huawenda.shift.domain.roster.RosterQueries
 import com.huawenda.shift.domain.rules.OvertimeRules
 import com.huawenda.shift.ui.AppViewModel
+import com.huawenda.shift.ui.components.GroupTab
+import com.huawenda.shift.ui.components.GroupTabs
 import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebDivider
@@ -283,22 +285,22 @@ fun MatrixScreen(
 
                 if (groups.isNotEmpty() || hasUngrouped) {
                     Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = OriginDimens.pageMargin),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        GroupChip("全部", activeFilter == "__all__") { groupFilter = "__all__" }
+                    // 与成员区共用同一套分组页签组件（浅灰槽 + 白色选中胶囊）
+                    val tabs = buildList {
+                        add(GroupTab("__all__", "全部", roster.members.size))
                         groups.forEach { group ->
-                            GroupChip(group.name, activeFilter == group.id) { groupFilter = group.id }
+                            add(GroupTab(group.id, group.name, roster.members.count { it.groupId == group.id }))
                         }
                         if (hasUngrouped) {
-                            GroupChip("未分组", activeFilter == UNGROUPED) { groupFilter = UNGROUPED }
+                            add(GroupTab(UNGROUPED, "未分组", roster.members.count { m -> groups.none { it.id == m.groupId } }))
                         }
                     }
+                    GroupTabs(
+                        tabs = tabs,
+                        selectedId = activeFilter,
+                        onSelect = { groupFilter = it },
+                        modifier = Modifier.padding(horizontal = OriginDimens.pageMargin),
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
 
@@ -689,25 +691,6 @@ fun MatrixScreen(
 private fun workdayKey(now: LocalDateTime): String {
     val date = if (now.hour < 8) now.toLocalDate().minusDays(1) else now.toLocalDate()
     return DateUtils.formatDateKey(date)
-}
-
-@Composable
-private fun GroupChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val c = OriginTheme.colors
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (selected) c.brandSoft else c.surface,
-        border = if (selected) null else BorderStroke(0.5.dp, c.rule),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-            color = if (selected) c.brand else c.textSecondary,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-        )
-    }
 }
 
 /** 今日概览条（Web .summary）：深青三格。 */
