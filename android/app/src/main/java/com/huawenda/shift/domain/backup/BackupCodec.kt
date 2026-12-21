@@ -26,7 +26,11 @@ object BackupCodec {
         put("app", BACKUP_APP_ID)
         put("version", BACKUP_VERSION)
         put("exportedAt", exportedAt)
-        put("roster", buildJsonObject {
+        put("roster", rosterToJson(roster))
+    }
+
+    /** 花名册本身（不含 updatedAt），备份与本地存储共用 */
+    fun rosterToJson(roster: Roster): JsonObject = buildJsonObject {
             put("members", buildJsonArray { roster.members.forEach { add(memberJson(it)) } })
             put("groups", buildJsonArray { roster.groups.forEach {
                 add(buildJsonObject { put("id", it.id); put("name", it.name) })
@@ -60,7 +64,6 @@ object BackupCodec {
                     put("socialFund", profile.salary.socialFund)
                 })
             })
-        })
     }
 
     private fun memberJson(m: Member): JsonObject = buildJsonObject {
