@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -282,6 +284,38 @@ fun ShiftChip(
             fontSize = if (showLabel) 14.sp else 12.sp,
             maxLines = 1,
         )
+    }
+}
+
+/** 月份导航行：‹ 2026 年 12 月 › + 非本期时显示「回到本期」 */
+@Composable
+fun MonthNavRow(monthKey: com.huawenda.shift.domain.period.MonthKey, isCurrent: Boolean, onPrev: () -> Unit, onNext: () -> Unit, onToday: () -> Unit) {
+    val c = OriginTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onPrev) {
+            Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowLeft, contentDescription = "上一月", tint = c.textPrimary)
+        }
+        Text(
+            com.huawenda.shift.domain.period.Periods.formatMonthTitle(monthKey),
+            style = MaterialTheme.typography.titleMedium,
+            color = c.textPrimary,
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        IconButton(onClick = onNext) {
+            Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowRight, contentDescription = "下一月", tint = c.textPrimary)
+        }
+        if (!isCurrent) {
+            Text(
+                "回到本期",
+                style = MaterialTheme.typography.labelLarge,
+                color = c.brand,
+                modifier = Modifier.padding(horizontal = 8.dp).clickable(onClick = onToday),
+            )
+        }
     }
 }
 
