@@ -349,6 +349,35 @@ class StatsTest {
     }
 }
 
+class CurrentShiftTest {
+    private val member = Member("m-1", "本人", "4A")
+    private val roster = Roster(members = listOf(member))
+
+    @Test fun `夜班跨零点仍算昨天的班`() {
+        val now = LocalDateTime.of(2026, 6, 9, 1, 30) // 6/8 是 4A 第 2 格夜班
+        val current = com.huawenda.shift.domain.shift.CurrentShift.currentWindow(roster, member, now)
+        assertNotNull(current)
+        assertEquals("2026-06-08", current!!.date)
+        assertEquals(ShiftType.NIGHT, current.shift)
+        assertEquals(LocalDateTime.of(2026, 6, 9, 8, 0), current.end)
+    }
+
+    @Test fun `白班窗口与下一班`() {
+        val day = LocalDateTime.of(2026, 6, 14, 9, 0) // 4A 第 8 格白班
+        val cur = com.huawenda.shift.domain.shift.CurrentShift.currentWindow(roster, member, day)
+        assertEquals(ShiftType.DAY, cur!!.shift)
+        val later = LocalDateTime.of(2026, 6, 14, 21, 0)
+        val next = com.huawenda.shift.domain.shift.CurrentShift.nextWindow(roster, member, later)
+        assertNotNull(next)
+        assertTrue(next!!.start.isAfter(later))
+    }
+
+    @Test fun `休息与事假不产生班次窗口`() {
+        val rest = LocalDateTime.of(2026, 6, 7, 10, 0)
+        assertNull(com.huawenda.shift.domain.shift.CurrentShift.currentWindow(roster, member, rest))
+    }
+}
+
 class BackupAndImportTest {
     private fun fixture(name: String): String =
         javaClass.classLoader!!.getResource("fixtures/$name")!!.readText()
