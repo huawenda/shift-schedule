@@ -248,30 +248,25 @@ fun OriginTextField(
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
             )
         }
-        BasicTextField(
+        TextFieldCore(
             value = value,
             onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = singleLine,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) c.textPrimary else c.textDisabled),
-            cursorBrush = SolidColor(c.brand),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .background(if (enabled) c.surfaceContainer else c.surfaceContainer.copy(alpha = 0.5f))
                 .then(if (focused) Modifier.border(1.5.dp, c.brand, shape) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 13.dp)
-                .onFocusChanged { focused = it.isFocused },
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && placeholder != null) {
-                        Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = c.textTertiary)
-                    }
-                    inner()
-                }
-            },
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) c.textPrimary else c.textDisabled),
+            cursorColor = c.brand,
+            placeholder = placeholder,
+            placeholderStyle = MaterialTheme.typography.bodyLarge,
+            placeholderColor = c.textTertiary,
+            enabled = enabled,
+            singleLine = singleLine,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            onFocusChange = { focused = it },
         )
     }
 }

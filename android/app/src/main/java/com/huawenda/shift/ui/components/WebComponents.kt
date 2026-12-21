@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +14,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -270,15 +274,6 @@ fun WebSectionHeader(
             ),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            Modifier
-                .padding(top = 4.dp)
-                .width(3.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(c.brand),
-        )
-        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
             if (subtitle != null) {
@@ -438,7 +433,8 @@ fun WebTextField(
     onFocusLost: (() -> Unit)? = null,
 ) {
     val c = OriginTheme.colors
-    var wasFocused by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val showFocus = focused && enabled && !locked
     Column(modifier) {
         if (label != null) {
             Text(
@@ -452,48 +448,38 @@ fun WebTextField(
             modifier = Modifier.fillMaxWidth().heightIn(min = OriginDimens.controlHeight),
             shape = RoundedCornerShape(OriginDimens.controlRadius),
             color = if (locked) c.surfaceContainer else c.surface,
-            border = BorderStroke(0.5.dp, if (locked) c.rule else c.divider),
+            border = BorderStroke(
+                if (showFocus) 1.dp else 0.5.dp,
+                when {
+                    showFocus -> c.brand
+                    locked -> c.rule
+                    else -> c.divider
+                },
+            ),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && placeholder != null) {
-                        Text(
-                            placeholder,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = c.textDisabled,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        enabled = enabled && !locked,
-                        readOnly = locked,
-                        singleLine = singleLine,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            color = if (enabled) c.textPrimary else c.textDisabled,
-                        ),
-                        cursorBrush = SolidColor(c.brand),
-                        keyboardOptions = keyboardOptions,
-                        keyboardActions = keyboardActions,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (onFocusLost != null) {
-                                    Modifier.onFocusChanged { state ->
-                                        if (wasFocused && !state.isFocused) onFocusLost()
-                                        wasFocused = state.isFocused
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    )
-                }
+                TextFieldCore(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.weight(1f),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = if (enabled) c.textPrimary else c.textDisabled,
+                    ),
+                    cursorColor = c.brand,
+                    placeholder = placeholder,
+                    placeholderStyle = MaterialTheme.typography.bodyMedium,
+                    placeholderColor = c.textDisabled,
+                    enabled = enabled && !locked,
+                    readOnly = locked,
+                    singleLine = singleLine,
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                    onFocusLost = onFocusLost,
+                    onFocusChange = { focused = it },
+                )
                 if (suffix != null) {
                     Spacer(Modifier.width(6.dp))
                     Text(suffix, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
@@ -600,10 +586,13 @@ fun WebShiftPill(
     ) {
         Text(
             label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = fontSize.sp,
+                lineHeight = (fontSize + 3).sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
             color = tone.ink,
-            fontSize = fontSize.sp,
-            lineHeight = (fontSize + 3).sp,
-            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -632,58 +621,120 @@ fun WebEmptyBox(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 弹层（Web 对话框）：12dp 圆角、白底、标题 + 关闭、内容滚动、右对齐按钮。 */
+/** 弹层：20dp 大圆角、固定头尾 + 可滚动内容，全屏遮罩 + 键盘避让；深色/浅色统一走 token。 */
 @Composable
 fun WebDialog(
     title: String,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
     actions: @Composable RowScope.() -> Unit,
+    subtitle: String? = null,
 ) {
     val c = OriginTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        // 必须在 Dialog 内容内部取 FocusManager，才能清掉该弹窗窗口内的输入焦点
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(OriginDimens.dialogRadius),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = c.surface,
                 border = BorderStroke(0.5.dp, c.divider),
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = c.textPrimary,
-                            modifier = Modifier.weight(1f),
-                        )
+                Column(Modifier.fillMaxWidth()) {
+                    // 头部：标题（+ 可选副标题）+ 圆形关闭钮
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = c.textPrimary,
+                            )
+                            if (subtitle != null) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    subtitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.textSecondary,
+                                )
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
+                                .background(c.surfaceContainer)
                                 .clickable(role = Role.Button, onClick = onDismiss),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = "关闭", tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "关闭",
+                                tint = c.textSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    WebDivider()
+                    // 内容区：超高时在弹层内滚动
                     Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
                         content = content,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    WebDivider()
+                    // 底部操作栏：按钮等宽拆分（调用方传 Modifier.weight(1f)）
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(c.surfaceContainer)
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                         content = actions,
                     )
                 }
             }
         }
+    }
+}
+
+/** 弹窗内提示块：浅灰/淡红底圆角块，替代直接堆在弹层上的裸文字。 */
+@Composable
+fun WebDialogNotice(
+    text: String,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+) {
+    val c = OriginTheme.colors
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (danger) c.dangerContainer else c.surfaceContainer)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp),
+            color = if (danger) c.danger else c.textSecondary,
+        )
     }
 }

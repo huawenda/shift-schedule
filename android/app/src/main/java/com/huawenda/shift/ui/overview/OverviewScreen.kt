@@ -7,6 +7,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,8 +53,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +74,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.huawenda.shift.data.io.FileIo
 import com.huawenda.shift.domain.backup.BackupCodec
 import com.huawenda.shift.domain.backup.BackupParseException
+import com.huawenda.shift.domain.calendar.CalendarMeta
+import com.huawenda.shift.domain.calendar.LunarMeta
 import com.huawenda.shift.domain.date.DateUtils
 import com.huawenda.shift.domain.model.DayOverride
 import com.huawenda.shift.domain.model.DayRecordInput
@@ -89,12 +101,15 @@ import com.huawenda.shift.ui.AppViewModel
 import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebCard
+import com.huawenda.shift.ui.components.WebDialog
+import com.huawenda.shift.ui.components.WebDialogNotice
 import com.huawenda.shift.ui.components.WebDivider
 import com.huawenda.shift.ui.components.WebEmptyBox
 import com.huawenda.shift.ui.components.WebPageHead
 import com.huawenda.shift.ui.components.WebSectionHeader
 import com.huawenda.shift.ui.components.WebSegmented
 import com.huawenda.shift.ui.components.WebShiftPill
+import com.huawenda.shift.ui.components.TextFieldCore
 import com.huawenda.shift.ui.components.WebTextField
 import com.huawenda.shift.ui.components.WebTopBar
 import com.huawenda.shift.ui.theme.OriginDimens
@@ -220,9 +235,7 @@ fun OverviewScreen(
                     TodoCard(
                         roster = roster,
                         period = period,
-                        onAdd = { date, text -> vm.commit { RosterCommands.addTodo(it, date, text) } },
                         onToggle = { id -> vm.commit { RosterCommands.toggleTodo(it, id) } },
-                        onRemove = { id -> vm.commit { RosterCommands.removeTodo(it, id) } },
                     )
                     if (monthStats != null) {
                         Spacer(Modifier.height(OriginDimens.blockGap))
@@ -252,6 +265,7 @@ fun OverviewScreen(
                 date = date,
                 existing = existing,
                 templateShift = RosterQueries.getTemplateShift(roster, self, date),
+                todos = TodoRules.todosOfDate(roster.todos, date),
                 onDismiss = { editorDate = null },
                 onRestore = {
                     vm.commit { RosterCommands.restoreDay(it, self.id, date) }
@@ -261,22 +275,31 @@ fun OverviewScreen(
                     vm.commit { RosterCommands.applyDayRecord(it, self.id, date, input) }
                     editorDate = null
                 },
+                onAddTodo = { text -> vm.commit { RosterCommands.addTodo(it, date, text) } },
+                onToggleTodo = { id -> vm.commit { RosterCommands.toggleTodo(it, id) } },
+                onRemoveTodo = { id -> vm.commit { RosterCommands.removeTodo(it, id) } },
             )
         }
 
         pendingImport?.let { (incoming, message) ->
-            WebDialogSimple(
+            WebDialog(
                 title = "确认导入备份？",
-                confirmText = "覆盖导入",
                 onDismiss = { pendingImport = null },
-                onConfirm = {
-                    vm.replaceRoster(incoming)
-                    pendingImport = null
-                    notice = "导入成功：${incoming.members.size} 位成员、${incoming.overrides.size} 条记录、${incoming.todos.size} 条待办"
+                content = { WebDialogNotice(message, danger = true) },
+                actions = {
+                    WebButton("取消", onClick = { pendingImport = null }, modifier = Modifier.weight(1f).height(40.dp))
+                    WebButton(
+                        "覆盖导入",
+                        onClick = {
+                            vm.replaceRoster(incoming)
+                            pendingImport = null
+                            notice = "导入成功：${incoming.members.size} 位成员、${incoming.overrides.size} 条记录、${incoming.todos.size} 条待办"
+                        },
+                        modifier = Modifier.weight(1f).height(40.dp),
+                        kind = WebButtonKind.Primary,
+                    )
                 },
-            ) {
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = OriginTheme.colors.textSecondary)
-            }
+            )
         }
     }
 }
@@ -292,6 +315,10 @@ private fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: Mon
     val overrideMap = remember(roster) { RosterQueries.getOverrideMap(roster) }
     val today = now.toLocalDate()
     val todayKey = DateUtils.formatDateKey(today)
+    val todayMeta = remember(todayKey) {
+        val meta = LunarMeta.getCalendarMeta(todayKey)
+        if (meta.isFestival) meta.label else meta.lunarLabel
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = OriginDimens.pageMargin),
@@ -452,6 +479,15 @@ private fun ValuePlaque(roster: Roster, self: Member, period: Period, stats: Mon
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = c.plaqueText,
                     )
+                    if (todayMeta.isNotBlank()) {
+                        Text(
+                            " · $todayMeta",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = c.plaqueMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             HorizontalDivider(thickness = 0.5.dp, color = c.plaqueLine)
@@ -528,6 +564,7 @@ private fun MonthCalendar(
 ) {
     val c = OriginTheme.colors
     val grid = remember(period) { Periods.buildCalendarGrid(period) }
+    val metas = remember(grid) { grid.associate { it.date to LunarMeta.getCalendarMeta(it.date) } }
     val recordMap = remember(roster) { RosterQueries.getRecordMap(roster) }
     val overrideMap = remember(roster) { RosterQueries.getOverrideMap(roster) }
     val todoDates = remember(roster) { roster.todos.filter { !it.done }.map { it.date }.toSet() }
@@ -555,6 +592,7 @@ private fun MonthCalendar(
                     week.forEach { cell ->
                         CalendarDayCell(
                             cell = cell,
+                            meta = metas[cell.date] ?: LunarMeta.EMPTY,
                             shift = RosterQueries.getEffectiveShift(roster, self, cell.date, overrideMap),
                             record = recordMap[overrideKey(self.id, cell.date)],
                             hasTodo = cell.date in todoDates,
@@ -573,6 +611,7 @@ private fun MonthCalendar(
 @Composable
 private fun CalendarDayCell(
     cell: CalendarCell,
+    meta: CalendarMeta,
     shift: ShiftType?,
     record: DayOverride?,
     hasTodo: Boolean,
@@ -591,90 +630,160 @@ private fun CalendarDayCell(
     val otTone = overtimeBadgeTone()
     val day = DateUtils.formatDayNumber(cell.date)
 
+    // 固定槽位布局：日期 22 + 2 + 农历 12 + 2 + 加班 12 + 2 + 班次 18 = 70，加 3dp×2 内边距 = 76dp。
+    // 任一元素不存在时保留空槽位，所有元素位置不随内容变化。
     Column(
         modifier = modifier
-            .heightIn(min = 72.dp)
+            .height(76.dp)
             .clip(shape)
             .background(if (cell.inPeriod) c.surface else c.surfaceContainer)
             .border(if (isToday) 1.5.dp else 0.5.dp, borderColor, shape)
             .clickable(enabled = cell.inPeriod, onClick = onClick)
             .padding(3.dp),
     ) {
-        Text(
-            day,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum",
-            ),
-            color = if (cell.inPeriod) c.textPrimary else c.textTertiary,
-        )
-        if (hasTodo && cell.inPeriod) {
-            Box(
-                Modifier
-                    .padding(top = 1.dp)
-                    .width(if (day.length > 1) 14.dp else 8.dp)
-                    .height(2.dp)
-                    .background(c.todoInk),
-            )
-        } else {
-            Spacer(Modifier.height(3.dp))
-        }
         val hasLegal = record?.isLegal == true
         val overtimeHours = record?.overtimeHours ?: 0.0
         val halfLeave = record?.shift == ShiftType.LEAVE && record.leaveDuration == LeaveDuration.HALF
-        if (hasLegal || overtimeHours > 0 || halfLeave) {
-            Spacer(Modifier.height(2.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (hasLegal) {
+
+        // 槽位 1：日期 + 待办短横 + 右上角法定角标（固定 22dp）
+        Row(
+            modifier = Modifier.fillMaxWidth().height(22.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // 日期 + 待办短横：短横画在文字自身正下方，宽度严格等于日期文字宽度
+            Box(Modifier.weight(1f)) {
+                Text(
+                    day,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = if (cell.inPeriod) c.textPrimary else c.textTertiary,
+                    modifier = Modifier
+                        // 底部预留 2dp 间距 + 2dp 短横高度，有无待办的格子日期行一样高
+                        .padding(bottom = 4.dp)
+                        .drawBehind {
+                            if (hasTodo && cell.inPeriod) {
+                                val gap = 2.dp.toPx()
+                                val stroke = 2.dp.toPx()
+                                drawRect(
+                                    color = c.todoInk,
+                                    topLeft = Offset(0f, size.height + gap),
+                                    size = Size(size.width, stroke),
+                                )
+                            }
+                        },
+                )
+            }
+            // 法定角标挂右上角（对齐 Web 移动端 .cal-corner > .cal-legal 绝对定位）
+            if (hasLegal) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(OriginDimens.subRadius))
+                        .background(legalTone.bg)
+                        .border(0.5.dp, c.warningSolid, RoundedCornerShape(OriginDimens.subRadius))
+                        .padding(horizontal = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         "法",
-                        color = c.onWarningContainer,
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
+                        color = legalTone.ink,
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                if (overtimeHours > 0) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(OriginDimens.markRadius))
-                            .background(otTone.bg)
-                            .padding(horizontal = 2.dp),
-                    ) {
-                        Text(
-                            "+${OvertimeRules.formatOvertimeHours(overtimeHours)}",
-                            color = otTone.ink,
-                            fontSize = 9.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        // 槽位 2：农历 / 节日 / 节气（固定 12dp，空则占位）
+        Box(
+            modifier = Modifier.fillMaxWidth().height(12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (meta.label.isNotEmpty()) {
+                Text(
+                    meta.label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp),
+                    color = when {
+                        !cell.inPeriod -> c.textTertiary
+                        meta.isFestival -> c.warning
+                        else -> c.textSecondary
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        // 槽位 3：加班数 / 4h 事假（固定 12dp，空则占位）
+        Box(
+            modifier = Modifier.fillMaxWidth().height(12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (overtimeHours > 0 || halfLeave) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (overtimeHours > 0) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(OriginDimens.markRadius))
+                                .background(otTone.bg)
+                                .padding(horizontal = 2.dp),
+                        ) {
+                            Text(
+                                "+${OvertimeRules.formatOvertimeHours(overtimeHours)}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    lineHeight = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = otTone.ink,
+                                maxLines = 1,
+                            )
+                        }
                     }
-                }
-                if (halfLeave) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(OriginDimens.subRadius))
-                            .background(c.surfaceVariant)
-                            .padding(horizontal = 2.dp),
-                    ) {
-                        Text("4h", color = c.textSecondary, fontSize = 9.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                    if (halfLeave) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(OriginDimens.subRadius))
+                                .background(c.surfaceVariant)
+                                .padding(horizontal = 2.dp),
+                        ) {
+                            Text(
+                                "4h",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    lineHeight = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = c.textSecondary,
+                            )
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        if (shift != null) {
-            WebShiftPill(
-                shift = shift,
-                modifier = Modifier.fillMaxWidth().alpha(if (cell.inPeriod) 1f else 0.6f),
-            )
+        Spacer(Modifier.height(2.dp))
+        // 槽位 4：班次色块（固定 18dp，空则占位）
+        Box(
+            modifier = Modifier.fillMaxWidth().height(18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (shift != null) {
+                WebShiftPill(
+                    shift = shift,
+                    modifier = Modifier.fillMaxWidth().alpha(if (cell.inPeriod) 1f else 0.6f),
+                )
+            }
         }
     }
 }
@@ -685,24 +794,19 @@ private fun CalendarDayCell(
 private fun TodoCard(
     roster: Roster,
     period: Period,
-    onAdd: (String, String) -> Unit,
     onToggle: (String) -> Unit,
-    onRemove: (String) -> Unit,
 ) {
     val c = OriginTheme.colors
     val dateSet = remember(period) { period.dates.toSet() }
-    val todos = remember(roster, period) { TodoRules.groupTodosByDate(roster.todos.filter { it.date in dateSet }) }
-    var input by remember { mutableStateOf("") }
-    val defaultDate = if (DateUtils.todayKey() in dateSet) DateUtils.todayKey() else period.dates.first()
-    val total = todos.sumOf { it.todos.size }
+    val periodTodos = remember(roster, period) { roster.todos.filter { it.date in dateSet } }
+    val todos = remember(periodTodos) { TodoRules.groupTodosByDate(periodTodos) }
+    val summary = remember(periodTodos) { TodoRules.summarizeTodos(periodTodos) }
 
     WebCard(modifier = Modifier.padding(horizontal = OriginDimens.pageMargin)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(3.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(c.brand))
-            Spacer(Modifier.width(8.dp))
             Text("待办", style = MaterialTheme.typography.titleLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
             Text(
-                if (total == 0) "本月暂无" else "$total 项",
+                if (summary.total == 0) "本月暂无" else "${summary.total} 项 · ${summary.pending} 项未完成",
                 style = MaterialTheme.typography.labelMedium,
                 color = c.textSecondary,
             )
@@ -721,74 +825,67 @@ private fun TodoCard(
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                 )
                 group.todos.forEach { todo ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (todo.done) Modifier.background(c.brand)
-                                    else Modifier.border(1.5.dp, c.controlOutline, CircleShape),
-                                )
-                                .clickable { onToggle(todo.id) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (todo.done) {
-                                Icon(Icons.Filled.Check, contentDescription = "已完成", tint = Color.White, modifier = Modifier.size(13.dp))
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(todoToneBg(todo.tone))
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                todo.text,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                color = todoToneInk(todo.tone),
-                                textDecoration = if (todo.done) TextDecoration.LineThrough else null,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .clickable { onRemove(todo.id) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = "删除待办", tint = c.textSecondary, modifier = Modifier.size(16.dp))
-                        }
-                    }
+                    TodoRow(todo = todo, onToggle = onToggle, onRemove = null)
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            WebTextField(
-                value = input,
-                onValueChange = { if (it.length <= TodoRules.MAX_TODO_TEXT) input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = "添加待办",
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
-                    if (input.isNotBlank()) { onAdd(defaultDate, input); input = "" }
-                }),
+    }
+}
+
+/** 单条待办：圆形勾选 + 色底文字；`onRemove` 为空时（待办卡片）不显示删除按钮。 */
+@Composable
+private fun TodoRow(
+    todo: com.huawenda.shift.domain.model.Todo,
+    onToggle: (String) -> Unit,
+    onRemove: ((String) -> Unit)?,
+) {
+    val c = OriginTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .size(20.dp)
+                .clip(CircleShape)
+                .then(
+                    if (todo.done) Modifier.background(c.brand)
+                    else Modifier.border(1.5.dp, c.controlOutline, CircleShape),
+                )
+                .clickable { onToggle(todo.id) },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (todo.done) {
+                Icon(Icons.Filled.Check, contentDescription = "已完成", tint = Color.White, modifier = Modifier.size(13.dp))
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(todoToneBg(todo.tone))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+            Text(
+                todo.text,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                color = todoToneInk(todo.tone),
+                textDecoration = if (todo.done) TextDecoration.LineThrough else null,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(8.dp))
-            WebButton(
-                text = "添加",
-                onClick = { if (input.isNotBlank()) { onAdd(defaultDate, input); input = "" } },
-                enabled = input.isNotBlank(),
-                kind = WebButtonKind.Primary,
-            )
+        }
+        if (onRemove != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable { onRemove(todo.id) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = "删除待办", tint = c.textSecondary, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -808,13 +905,16 @@ private fun StatsSection(stats: MonthStats) {
 @Composable
 private fun StatHeader(title: String, note: String? = null) {
     val c = OriginTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(3.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(c.brand))
-        Spacer(Modifier.width(8.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
-        if (note != null) {
-            Text(note, style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, modifier = Modifier.weight(1f))
+            if (note != null) {
+                Text(note, style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+            }
         }
+        Spacer(Modifier.height(8.dp))
+        WebDivider()
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -832,7 +932,6 @@ private fun DayCountsCard(stats: MonthStats) {
     Column(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
         WebCard {
             StatHeader("本月概览", "共 ${fmtDays(stats.days.day + stats.days.night + stats.days.rest + stats.days.daySpecial + stats.days.nightSpecial + stats.days.leave + stats.days.legal)} 天")
-            Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 cards.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -903,7 +1002,6 @@ private fun OvertimeChartCard(stats: MonthStats) {
     Column(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
         WebCard {
             StatHeader("加班分布")
-            Spacer(Modifier.height(10.dp))
             if (stats.overtime.total <= 0.0) {
                 Text(
                     "这个月还没有加班记录。",
@@ -911,43 +1009,60 @@ private fun OvertimeChartCard(stats: MonthStats) {
                     color = c.textSecondary,
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(150.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    columns.forEach { (label, hours, shift) ->
-                        val ratio = if (max > 0) (hours / max).toFloat() else 0f
-                        val barColor = if (shift != null) shiftTone(shift).bg else c.warningSolid
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom,
-                        ) {
-                            Text(
-                                if (hours > 0) OvertimeRules.formatOvertimeHours(hours) else "",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = c.textSecondary,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            if (hours > 0) {
-                                Box(
-                                    Modifier
-                                        .width(22.dp)
-                                        .height((92 * ratio).coerceAtLeast(3f).dp)
-                                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                                        .background(barColor),
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(126.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        columns.forEach { (_, hours, shift) ->
+                            val ratio = if (max > 0) (hours / max).toFloat() else 0f
+                            val barColor = if (shift != null) shiftTone(shift).bg else c.warningSolid
+                            Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
+                                Text(
+                                    if (hours > 0) OvertimeRules.formatOvertimeHours(hours) else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.textSecondary,
                                 )
-                            } else {
-                                Spacer(Modifier.height(1.dp))
+                                Spacer(Modifier.height(3.dp))
+                                if (hours > 0) {
+                                    Box(
+                                        Modifier
+                                            .width(22.dp)
+                                            .height((92 * ratio).coerceAtLeast(3f).dp)
+                                            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                            .background(barColor),
+                                    )
+                                } else {
+                                    Spacer(Modifier.height(1.dp))
+                                }
                             }
-                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                    // 横轴（基线）：与卡片框线同款（0.5dp、divider 色），柱子底部直接落在轴上
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth(),
+                        thickness = 0.5.dp,
+                        color = c.divider,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        columns.forEach { (label, _, _) ->
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = c.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -963,8 +1078,7 @@ private fun SalaryCard(stats: MonthStats) {
     val s = stats.salary
     Column(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
         WebCard {
-            StatHeader("薪资计算", "时薪 ${SalaryRules.formatMoney(s.hourlyWage)}")
-            Spacer(Modifier.height(10.dp))
+            StatHeader("薪资计算", "时薪 ¥${SalaryRules.formatMoney(s.hourlyWage)}")
             if (!s.hasBase) {
                 Text(
                     "还没填基本工资，算不出加班费与实发。",
@@ -976,21 +1090,28 @@ private fun SalaryCard(stats: MonthStats) {
                 MoneyRow("基本工资", SalaryRules.formatMoney(s.base))
                 MoneyRow("绩效津贴", SalaryRules.formatMoney(s.performance))
                 MoneyRow("岗位津贴", SalaryRules.formatMoney(s.position))
-                Spacer(Modifier.height(8.dp))
-                MoneyGroup("加班工资", SalaryRules.formatMoney(s.overtimePay + s.nightAllowance))
+
+                MoneyGroup("加班与津贴", SalaryRules.formatMoney(s.overtimePay + s.nightAllowance), showDivider = true)
                 MoneyRow("平日加班", SalaryRules.formatMoney(s.weekdayPay), badge = "×1.5")
                 MoneyRow("特勤加班", SalaryRules.formatMoney(s.specialPay), badge = "×2")
                 MoneyRow("法定加班", SalaryRules.formatMoney(s.legalPay), badge = "×3")
                 MoneyRow("夜班津贴（${s.nightDays} 天）", SalaryRules.formatMoney(s.nightAllowance))
-                Spacer(Modifier.height(8.dp))
+
                 val deduction = s.socialFund + s.leaveDeduction
-                MoneyGroup("扣款项", SalaryRules.formatMoney(deduction))
+                val hasDeduction = deduction > 0
+                MoneyGroup(
+                    "扣款项",
+                    if (hasDeduction) "−${SalaryRules.formatMoney(deduction)}" else SalaryRules.formatMoney(deduction),
+                    showDivider = true,
+                    deduct = hasDeduction,
+                )
                 MoneyRow("社保公积金", SalaryRules.formatMoney(s.socialFund), deduct = true)
                 if (s.leaveHours > 0) {
                     MoneyRow("事假扣款（${OvertimeRules.formatOvertimeHours(s.leaveHours)}）", SalaryRules.formatMoney(s.leaveDeduction), deduct = true)
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SummaryTile("应发", SalaryRules.formatMoney(s.gross), Modifier.weight(1f), bg = c.surfaceContainer)
                     SummaryTile("实发", SalaryRules.formatMoney(s.net), Modifier.weight(1f), bg = c.brandContainer)
                 }
@@ -1000,54 +1121,84 @@ private fun SalaryCard(stats: MonthStats) {
 }
 
 @Composable
-private fun MoneyGroup(label: String, value: String) {
+private fun MoneyGroup(
+    label: String,
+    value: String,
+    showDivider: Boolean = false,
+    deduct: Boolean = false,
+) {
     val c = OriginTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(c.controlOutline))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = c.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.SemiBold,
-            color = c.textPrimary,
-        )
+    Column(Modifier.fillMaxWidth()) {
+        if (showDivider) {
+            Spacer(Modifier.height(10.dp))
+            WebDivider()
+            Spacer(Modifier.height(8.dp))
+        } else {
+            Spacer(Modifier.height(2.dp))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // 分组标签：小号次要色，不再用加粗大号标题抢明细的层级
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = c.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = if (deduct) c.danger else c.textPrimary,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
     }
 }
 
 @Composable
 private fun MoneyRow(label: String, value: String, badge: String? = null, deduct: Boolean = false) {
     val c = OriginTheme.colors
+    val isZero = value == "0.00" || value == "0"
+    val amountColor = when {
+        isZero -> c.textTertiary
+        deduct -> c.danger
+        else -> c.textPrimary
+    }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 11.dp, top = 3.dp, bottom = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 26.dp)
+            .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = c.textSecondary)
         if (badge != null) {
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(OriginDimens.markRadius))
-                    .background(c.surfaceVariant)
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .clip(RoundedCornerShape(OriginDimens.subRadius))
+                    .background(c.surfaceContainer)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
             ) {
-                Text(badge, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.textSecondary)
+                Text(
+                    badge,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = c.textSecondary,
+                )
             }
         }
         Spacer(Modifier.weight(1f))
         Text(
-            value,
+            if (deduct && !isZero) "−$value" else value,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
-            color = if (deduct) c.danger else c.textPrimary,
+            color = amountColor,
         )
     }
 }
@@ -1059,10 +1210,10 @@ private fun SummaryTile(label: String, value: String, modifier: Modifier = Modif
         modifier = modifier
             .clip(RoundedCornerShape(OriginDimens.controlRadius))
             .background(bg)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
-        Spacer(Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
+        Spacer(Modifier.height(4.dp))
         Text(
             value,
             style = MaterialTheme.typography.titleLarge.copy(
@@ -1082,7 +1233,6 @@ private fun DailyDetailCard(stats: MonthStats) {
     Column(Modifier.padding(horizontal = OriginDimens.pageMargin)) {
         WebCard {
             StatHeader("每日明细")
-            Spacer(Modifier.height(10.dp))
             if (stats.overtimeDays.isEmpty()) {
                 Text(
                     "这个月还没有加班记录。",
@@ -1203,15 +1353,30 @@ private fun DayEditorDialog(
     date: String,
     existing: DayOverride?,
     templateShift: ShiftType?,
+    todos: List<com.huawenda.shift.domain.model.Todo>,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
     onSave: (DayRecordInput) -> Unit,
+    onAddTodo: (String) -> Unit,
+    onToggleTodo: (String) -> Unit,
+    onRemoveTodo: (String) -> Unit,
 ) {
     val c = OriginTheme.colors
     var shift by remember { mutableStateOf(existing?.shift ?: templateShift ?: ShiftType.DAY) }
-    var overtime by remember { mutableStateOf(existing?.overtimeHours ?: 0.0) }
+    // 加班小时以文本保存，支持直接键入；“2”“3.5”这类纯数值在失焦/保存时按规则归一化（0.5h 步进、封顶 24h）
+    var overtimeText by remember {
+        mutableStateOf(
+            existing?.overtimeHours?.takeIf { it > 0 }
+                ?.let { OvertimeRules.formatOvertimeHours(it).removeSuffix("h") }
+                ?: "",
+        )
+    }
+    val overtime = OvertimeRules.normalizeOvertimeHours(overtimeText)
     var isLegal by remember { mutableStateOf(existing?.isLegal == true) }
     var leaveDuration by remember { mutableStateOf(existing?.leaveDuration ?: LeaveDuration.FULL) }
+    // 0 = 班次，1 = 待办（待办改动立即生效，不走保存）
+    var tab by remember { mutableStateOf(0) }
+    var todoText by remember { mutableStateOf("") }
     val canOt = OvertimeRules.canRecordOvertime(shift)
     val canLegal = OvertimeRules.canMarkLegal(shift)
 
@@ -1219,8 +1384,14 @@ private fun DayEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // 必须在 Dialog 内容内部取 FocusManager，才能清掉该弹窗窗口内的输入焦点
+        val focusManager = LocalFocusManager.current
         Box(
-            modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 14.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
+                .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
@@ -1251,12 +1422,49 @@ private fun DayEditorDialog(
                         }
                     }
                     WebDivider()
+                    WebSegmented(
+                        options = listOf("班次", if (todos.isNotEmpty()) "待办 ${todos.size}" else "待办"),
+                        selectedIndex = tab,
+                        onSelect = { tab = it },
+                        fillWidth = true,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp),
                     ) {
+                        if (tab == 1) {
+                            // 待办页：当天待办清单 + 新增（立即生效）
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                WebTextField(
+                                    value = todoText,
+                                    onValueChange = { if (it.length <= TodoRules.MAX_TODO_TEXT) todoText = it },
+                                    modifier = Modifier.weight(1f),
+                                    placeholder = "写点什么…",
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                                        if (todoText.isNotBlank()) { onAddTodo(todoText); todoText = "" }
+                                    }),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                WebButton(
+                                    text = "添加",
+                                    onClick = { if (todoText.isNotBlank()) { onAddTodo(todoText); todoText = "" } },
+                                    enabled = todoText.isNotBlank(),
+                                    kind = WebButtonKind.Primary,
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            if (todos.isEmpty()) {
+                                WebEmptyBox("这一天还没有待办。")
+                            } else {
+                                todos.forEach { todo ->
+                                    TodoRow(todo = todo, onToggle = onToggleTodo, onRemove = onRemoveTodo)
+                                }
+                            }
+                        } else {
                         // 班次 3×2
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ShiftType.ALL.chunked(3).forEach { rowShifts ->
@@ -1272,7 +1480,7 @@ private fun DayEditorDialog(
                                                 .background(tone.bg)
                                                 .clickable {
                                                     shift = s
-                                                    if (!OvertimeRules.canRecordOvertime(s)) overtime = 0.0
+                                                    if (!OvertimeRules.canRecordOvertime(s)) overtimeText = ""
                                                     if (!OvertimeRules.canMarkLegal(s)) isLegal = false
                                                 },
                                             contentAlignment = Alignment.Center,
@@ -1298,155 +1506,176 @@ private fun DayEditorDialog(
                         }
 
                         Spacer(Modifier.height(12.dp))
-                        // 加班卡片
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = c.surface,
-                            border = BorderStroke(0.5.dp, c.rule),
+                        // 加班 tile（平铺色块）：无论是否可记加班、是否有候选/输入框，
+                        // 与法定节假日、事假时长瓦片统一固定 54dp 高
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(c.surfaceSelected)
+                                .padding(horizontal = 12.dp),
+                            verticalArrangement = Arrangement.Center,
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("加班", style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
-                                    if (!canOt) {
-                                        Text(
-                                            "${shift.label}不记加班",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = c.textSecondary,
-                                        )
-                                    } else {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            OvertimeStepButton("−") {
-                                                overtime = OvertimeRules.normalizeOvertimeHours(overtime - OVERTIME_STEP)
-                                            }
-                                            Text(
-                                                OvertimeRules.formatOvertimeHours(overtime),
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFeatureSettings = "tnum",
-                                                ),
-                                                color = c.textPrimary,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.width(52.dp),
-                                            )
-                                            OvertimeStepButton("+") {
-                                                overtime = OvertimeRules.normalizeOvertimeHours(overtime + OVERTIME_STEP)
-                                            }
-                                        }
-                                    }
-                                }
-                                if (canOt) {
-                                    Spacer(Modifier.height(10.dp))
-                                    val presets = OvertimeRules.getOvertimePresets(shift, isLegal)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        presets.forEach { p ->
-                                            val selected = overtime == p
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(34.dp)
-                                                    .clip(RoundedCornerShape(OriginDimens.controlRadius))
-                                                    .background(if (selected) c.brandContainer else c.surface)
-                                                    .border(
-                                                        0.5.dp,
-                                                        if (selected) c.brand else c.divider,
-                                                        RoundedCornerShape(OriginDimens.controlRadius),
-                                                    )
-                                                    .clickable { overtime = if (selected) 0.0 else p },
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    OvertimeRules.formatOvertimeHours(p),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                    color = if (selected) c.brand else c.textPrimary,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-                        // 法定节假日
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = c.surface,
-                            border = BorderStroke(0.5.dp, c.rule),
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Text(
-                                    "法定节假日",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (canLegal) c.textPrimary else c.textDisabled,
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                WebSegmented(
-                                    options = listOf("否", "是"),
-                                    selectedIndex = if (isLegal) 1 else 0,
-                                    onSelect = { if (canLegal) isLegal = it == 1 },
-                                )
-                            }
-                        }
-
-                        if (shift == ShiftType.LEAVE) {
-                            Spacer(Modifier.height(12.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = c.surface,
-                                border = BorderStroke(0.5.dp, c.rule),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(if (canOt) 4.dp else 0.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text("事假时长", style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
-                                    WebSegmented(
-                                        options = listOf("半天 4h", "一天 8h"),
-                                        selectedIndex = if (leaveDuration == LeaveDuration.HALF) 0 else 1,
-                                        onSelect = { leaveDuration = if (it == 0) LeaveDuration.HALF else LeaveDuration.FULL },
+                                Text(
+                                    "加班",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.textPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!canOt) {
+                                    Text(
+                                        "${shift.label}不记加班",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = c.textSecondary,
+                                    )
+                                } else {
+                                    // 候选按钮与输入框同处一行、等宽、同字号
+                                    val presets = OvertimeRules.getOvertimePresets(shift, isLegal)
+                                    presets.forEach { p ->
+                                        val selected = overtimeText.isNotBlank() && overtime == p
+                                        Box(
+                                            modifier = Modifier
+                                                // 加班最大 24h（xx.x），52dp 足够放下「11.5h」，无需均分整行
+                                                .width(52.dp)
+                                                .height(32.dp)
+                                                .clip(RoundedCornerShape(OriginDimens.controlRadius))
+                                                .background(if (selected) c.brandContainer else c.surface)
+                                                .border(
+                                                    width = if (selected) 1.dp else 0.5.dp,
+                                                    color = if (selected) c.brand else c.divider,
+                                                    shape = RoundedCornerShape(OriginDimens.controlRadius),
+                                                )
+                                                .clickable {
+                                                    overtimeText = if (selected) {
+                                                        ""
+                                                    } else {
+                                                        OvertimeRules.formatOvertimeHours(p).removeSuffix("h")
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                OvertimeRules.formatOvertimeHours(p),
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontSize = 13.sp,
+                                                    lineHeight = 16.sp,
+                                                ),
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (selected) c.brand else c.textPrimary,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                    }
+                                    OvertimeInputField(
+                                        value = overtimeText,
+                                        onValueChange = { raw -> overtimeText = raw },
+                                        onBlur = {
+                                            overtimeText = if (overtime > 0) {
+                                                OvertimeRules.formatOvertimeHours(overtime).removeSuffix("h")
+                                            } else {
+                                                ""
+                                            }
+                                        },
+                                        modifier = Modifier.width(52.dp),
                                     )
                                 }
                             }
                         }
+
+                        Spacer(Modifier.height(10.dp))
+                        // 法定节假日 tile：单行设置块
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(c.surfaceSelected)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "法定节假日",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (canLegal) c.textPrimary else c.textDisabled,
+                                modifier = Modifier.weight(1f),
+                            )
+                            WebSegmented(
+                                options = listOf("否", "是"),
+                                selectedIndex = if (isLegal) 1 else 0,
+                                onSelect = { if (canLegal) isLegal = it == 1 },
+                            )
+                        }
+
+                        if (shift == ShiftType.LEAVE) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(c.surfaceSelected)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("事假时长", style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
+                                WebSegmented(
+                                    options = listOf("半天 4h", "一天 8h"),
+                                    selectedIndex = if (leaveDuration == LeaveDuration.HALF) 0 else 1,
+                                    onSelect = { leaveDuration = if (it == 0) LeaveDuration.HALF else LeaveDuration.FULL },
+                                )
+                            }
+                        }
+                        }
                     }
                     WebDivider()
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        WebButton(
-                            text = "保存",
-                            onClick = {
-                                onSave(
-                                    DayRecordInput(
-                                        shift = shift,
-                                        overtimeHours = if (canOt && overtime > 0) overtime else null,
-                                        isLegal = if (canLegal && isLegal) true else null,
-                                        leaveDuration = if (shift == ShiftType.LEAVE) leaveDuration else null,
-                                    ),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth().height(38.dp),
-                            kind = WebButtonKind.Primary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        WebButton(
-                            text = "取消",
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth().height(38.dp),
-                        )
-                        if (existing != null) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "恢复默认",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                color = c.textSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(OriginDimens.controlRadius))
-                                    .clickable(onClick = onRestore)
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    Column(Modifier.fillMaxWidth().background(c.surfaceContainer).padding(16.dp)) {
+                        if (tab == 1) {
+                            WebButton(
+                                text = "完成",
+                                onClick = onDismiss,
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
                             )
+                        } else {
+                            WebButton(
+                                text = "保存",
+                                onClick = {
+                                    onSave(
+                                        DayRecordInput(
+                                            shift = shift,
+                                            overtimeHours = if (canOt && overtime > 0) overtime else null,
+                                            isLegal = if (canLegal && isLegal) true else null,
+                                            leaveDuration = if (shift == ShiftType.LEAVE) leaveDuration else null,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                                kind = WebButtonKind.Primary,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            WebButton(
+                                text = "取消",
+                                onClick = onDismiss,
+                                modifier = Modifier.fillMaxWidth().height(38.dp),
+                            )
+                            if (existing != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "恢复默认",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                    color = c.textSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(OriginDimens.controlRadius))
+                                        .clickable(onClick = onRestore)
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1455,54 +1684,91 @@ private fun DayEditorDialog(
     }
 }
 
+/** 加班小时输入框：基于统一 TextFieldCore，白底小输入框 + 右侧「h」单位，获焦描品牌边并全选便于直接改写。 */
 @Composable
-private fun OvertimeStepButton(symbol: String, onClick: () -> Unit) {
+private fun OvertimeInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onBlur: () -> Unit = {},
+) {
     val c = OriginTheme.colors
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(OriginDimens.controlRadius))
-            .background(c.surfaceVariant)
-            .border(0.5.dp, c.divider, RoundedCornerShape(OriginDimens.controlRadius))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    var focused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(OriginDimens.controlRadius)
+    val valueStyle = MaterialTheme.typography.titleSmall.copy(
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
+        color = c.textPrimary,
+        textAlign = TextAlign.End,
+    )
+    Row(
+        modifier = modifier
+            .height(32.dp)
+            .clip(shape)
+            .background(c.surface)
+            .border(if (focused) 1.dp else 0.5.dp, if (focused) c.brand else c.divider, shape)
+            // 整块（含「h」与内边距）都能点击聚焦
+            .clickable(interactionSource = interaction, indication = null) { focusRequester.requestFocus() }
+            // 52dp 窄框：左右只留 6dp，保证「11.5」+「h」完整显示不被裁掉
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        TextFieldCore(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+            textStyle = valueStyle,
+            cursorColor = c.brand,
+            placeholder = "0",
+            placeholderStyle = valueStyle.copy(color = c.textTertiary),
+            placeholderColor = c.textTertiary,
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                imeAction = ImeAction.Done,
+            ),
+            selectAllOnFocus = true,
+            sanitize = ::sanitizeOvertimeInput,
+            onFocusLost = onBlur,
+            onFocusChange = { focused = it },
+            focusRequester = focusRequester,
+            contentAlignment = Alignment.CenterEnd,
+        )
+        Spacer(Modifier.width(1.dp))
         Text(
-            symbol,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = c.textPrimary,
+            "h",
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 16.sp),
+            fontWeight = FontWeight.Medium,
+            color = c.textSecondary,
         )
     }
 }
 
-/** 简易确认对话框（导入备份等）。 */
-@Composable
-private fun WebDialogSimple(
-    title: String,
-    confirmText: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-                shape = RoundedCornerShape(OriginDimens.dialogRadius),
-                color = OriginTheme.colors.surface,
-                border = BorderStroke(0.5.dp, OriginTheme.colors.divider),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, color = OriginTheme.colors.textPrimary)
-                    Spacer(Modifier.height(10.dp))
-                    content()
-                    Spacer(Modifier.height(16.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                        WebButton("取消", onDismiss)
-                        WebButton(confirmText, onConfirm, kind = WebButtonKind.Primary)
-                    }
-                }
+/** 加班输入框清洗：最多两位整数 + 一位小数，只保留数字与第一个小数点。 */
+private fun sanitizeOvertimeInput(raw: String): String {
+    val out = StringBuilder()
+    var hasDot = false
+    var intDigits = 0
+    var fracDigits = 0
+    for (ch in raw) {
+        when {
+            ch.isDigit() && !hasDot && intDigits < 2 -> {
+                out.append(ch)
+                intDigits++
+            }
+            ch.isDigit() && hasDot && fracDigits < 1 -> {
+                out.append(ch)
+                fracDigits++
+            }
+            ch == '.' && !hasDot -> {
+                hasDot = true
+                out.append(ch)
             }
         }
     }
+    return out.toString()
 }

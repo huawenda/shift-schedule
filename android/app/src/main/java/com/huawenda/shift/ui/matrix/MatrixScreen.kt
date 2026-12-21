@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -166,7 +168,8 @@ fun MatrixScreen(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val shiftTextLayouts = remember(textMeasurer, cellTextStyle) {
-        ShiftType.ALL.associateWith { textMeasurer.measure(it.label, cellTextStyle) }
+        // 按班次视图格内只显示一个字（白 / 夜 / 休 / 特 / 假）；按姓名视图仍显示姓名
+        ShiftType.ALL.associateWith { textMeasurer.measure(it.short, cellTextStyle) }
     }
     val byNameCellMaxWidthPx = with(density) { (NAME_VIEW_COL_WIDTH.dp - 9.dp).toPx().toInt() }
     val cellNameLayouts = remember(textMeasurer, cellTextStyle, visibleMembers, byNameCellMaxWidthPx) {
@@ -239,6 +242,8 @@ fun MatrixScreen(
         }
     }
 
+    // 关闭矩阵网格滑动到边界时的回弹 / 拉伸动效
+    CompositionLocalProvider(LocalOverscrollFactory provides null) {
     Box(Modifier.fillMaxSize().background(c.canvas)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             WebTopBar(
@@ -677,6 +682,7 @@ fun MatrixScreen(
             )
         }
     }
+    }
 }
 
 /** 工作日：夜班跨零点时 00:00–08:00 仍属于前一天 */
@@ -800,7 +806,14 @@ private fun MatrixShiftDialog(
     val c = OriginTheme.colors
     var selected by remember { mutableStateOf(existing?.shift ?: template ?: ShiftType.DAY) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -878,7 +891,7 @@ private fun MatrixShiftDialog(
                         }
                     }
                     WebDivider()
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().background(c.surfaceContainer).padding(16.dp)) {
                         WebButton(
                             text = "保存",
                             onClick = { onSave(selected) },

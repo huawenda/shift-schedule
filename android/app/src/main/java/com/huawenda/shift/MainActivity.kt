@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.huawenda.shift.domain.period.MonthKey
 import com.huawenda.shift.domain.period.Periods
@@ -53,8 +56,15 @@ class MainActivity : ComponentActivity() {
                 "dark" -> true
                 else -> isSystemInDarkTheme()
             }
+            val focusManager = LocalFocusManager.current
             OriginTheme(darkTheme = darkTheme) {
-                Surface(modifier = Modifier.fillMaxSize(), color = OriginTheme.colors.canvas) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // 点击空白处收起键盘并清除输入框焦点
+                        .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) },
+                    color = OriginTheme.colors.canvas,
+                ) {
                     val loaded by vm.loaded.collectAsState()
                     val roster by vm.roster.collectAsState()
                     when {

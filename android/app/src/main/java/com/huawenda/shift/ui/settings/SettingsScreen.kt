@@ -52,6 +52,7 @@ import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebCard
 import com.huawenda.shift.ui.components.WebDialog
+import com.huawenda.shift.ui.components.WebDialogNotice
 import com.huawenda.shift.ui.components.WebDivider
 import com.huawenda.shift.ui.components.WebPageHead
 import com.huawenda.shift.ui.components.WebSectionHeader
@@ -195,22 +196,21 @@ private fun ProfileTab(roster: Roster, vm: AppViewModel, toast: (String) -> Unit
             title = "确认更换本人身份？",
             onDismiss = { confirmSelf = null },
             content = {
-                Text(
+                WebDialogNotice(
                     "将清空本人名下的 ${impact.overrides} 条记录（其中加班 ${impact.overtime} 条、法定 ${impact.legal} 条）\n" +
                         "已填的 ${impact.salaryFilled} 项薪资将清零\n" +
                         "同事的记录不受影响",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.textSecondary,
+                    danger = impact.overrides > 0 || impact.salaryFilled > 0,
                 )
             },
             actions = {
-                WebButton("取消", onClick = { confirmSelf = null })
+                WebButton("取消", onClick = { confirmSelf = null }, modifier = Modifier.weight(1f).height(40.dp))
                 WebButton("确认更换", onClick = {
                     vm.applySelf(identity) { outcome ->
                         if (outcome.errors.isNotEmpty()) selfErrors = outcome.errors else toast("已更新本人，清空 ${outcome.cleared} 条记录")
                     }
                     confirmSelf = null
-                }, kind = WebButtonKind.Danger)
+                }, modifier = Modifier.weight(1f).height(40.dp), kind = WebButtonKind.Danger)
             },
         )
     }
@@ -332,14 +332,16 @@ private fun ProfileTab(roster: Roster, vm: AppViewModel, toast: (String) -> Unit
         WebDialog(
             title = "确认导入备份？",
             onDismiss = { pendingImport = null },
-            content = { Text(message, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) },
+            content = {
+                WebDialogNotice(message, danger = true)
+            },
             actions = {
-                WebButton("取消", onClick = { pendingImport = null })
+                WebButton("取消", onClick = { pendingImport = null }, modifier = Modifier.weight(1f).height(40.dp))
                 WebButton("覆盖导入", onClick = {
                     vm.replaceRoster(target)
                     pendingImport = null
                     toast("导入成功：${target.members.size} 位成员、${target.overrides.size} 条记录")
-                }, kind = WebButtonKind.Primary)
+                }, modifier = Modifier.weight(1f).height(40.dp), kind = WebButtonKind.Primary)
             },
         )
     }

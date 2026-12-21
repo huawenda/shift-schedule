@@ -48,6 +48,7 @@ import com.huawenda.shift.ui.components.WebButton
 import com.huawenda.shift.ui.components.WebButtonKind
 import com.huawenda.shift.ui.components.WebCard
 import com.huawenda.shift.ui.components.WebDialog
+import com.huawenda.shift.ui.components.WebDialogNotice
 import com.huawenda.shift.ui.components.WebSectionHeader
 import com.huawenda.shift.ui.components.WebTextField
 import com.huawenda.shift.ui.theme.OriginDimens
@@ -220,8 +221,11 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
             WebDialog(
                 title = "内置班序 $previewId",
                 onDismiss = { previewBuiltin = null },
+                subtitle = "24 天循环 · 只读",
                 content = { PatternGridReadOnly(pattern.shifts) },
-                actions = { WebButton("关闭", onClick = { previewBuiltin = null }) },
+                actions = {
+                    WebButton("关闭", onClick = { previewBuiltin = null }, modifier = Modifier.weight(1f).height(40.dp))
+                },
             )
         }
     }
@@ -250,18 +254,16 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
             onDismiss = { deleting = null },
             content = {
                 if (isSelfPattern) {
-                    Text(
+                    WebDialogNotice(
                         "本人正挂在这条班序上，请先到「个人资料」换到别的班序。",
-                        color = c.danger,
-                        style = MaterialTheme.typography.bodyMedium,
+                        danger = true,
                     )
                 } else {
-                    Text(
+                    WebDialogNotice(
                         "会连带删除挂在上面的人及其改班记录：${usage.members.size} 位成员、${usage.overrides} 条记录。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.textSecondary,
+                        danger = usage.members.isNotEmpty() || usage.overrides > 0,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                     WebTextField(
                         value = typed,
                         onValueChange = { typed = it },
@@ -271,7 +273,7 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                 }
             },
             actions = {
-                WebButton("取消", onClick = { deleting = null })
+                WebButton("取消", onClick = { deleting = null }, modifier = Modifier.weight(1f).height(40.dp))
                 WebButton(
                     "删除",
                     onClick = {
@@ -284,6 +286,7 @@ fun PatternSection(roster: Roster, vm: AppViewModel, toast: (String) -> Unit) {
                         }
                         deleting = null
                     },
+                    modifier = Modifier.weight(1f).height(40.dp),
                     enabled = !isSelfPattern && typed.trim() == toDelete.name,
                     kind = WebButtonKind.Danger,
                 )
@@ -389,7 +392,7 @@ private fun PatternEditorDialog(
             }
         },
         actions = {
-            WebButton("取消", onClick = onDismiss)
+            WebButton("取消", onClick = onDismiss, modifier = Modifier.weight(1f).height(40.dp))
             WebButton(
                 "保存",
                 onClick = {
@@ -401,6 +404,7 @@ private fun PatternEditorDialog(
                         onSave(pattern)
                     }
                 },
+                modifier = Modifier.weight(1f).height(40.dp),
                 kind = WebButtonKind.Primary,
             )
         },
