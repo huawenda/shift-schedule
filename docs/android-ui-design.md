@@ -2,8 +2,8 @@
 
 > 范围：`android/` 新客户端的 UI 设计基线，参照 **vivo OriginOS 设计规范（HIG）** 与 OriginOS 6「原子设计体系」。
 > 本文只定设计规范与组件方案，不包含工程搭建与业务实现细节。
-> 第 10 节为 vivo 真机（V2408A，OriginOS 17）实测补充，截图见 `docs/android-ref/screens/`。
-> 业务口径（六种班次、结算月、加班/法定/事假、薪资、备份 v5）与 Web 版 `README.md`、`DESIGN.md` 完全一致，本文不重复定义。
+> 第 9 节为 vivo 真机（V2408A，OriginOS 17）实测补充，截图见 `docs/android-ref/screens/`。
+> 业务口径（六种班次、结算月、加班/法定/事假、薪资、备份 v5）以 `android/.../domain/` 与 JVM 单测为准，本文不重复定义。
 > 页面与组件的**布局规范**（页面骨架、尺寸、间距、断点，v2.0 重新设计）见 `docs/android-layout.md`。
 
 ---
@@ -19,7 +19,7 @@
 | vivo Sans 字体 | <https://developers.vivo.com/doc/d/314fa33cbaec4a93be351cd44757d9d9/> | 可变字重 100–850、免费商用条款 |
 | OriginOS 6 介绍 | vivo 官网社区 / 服务问答 | 动态透彩、渐进模糊、堆叠式设计、光影空间 |
 
-**结论前置**：HIG 是设计指南而非组件库，公开渠道没有可用的官方 Compose 组件包；色阶、字号阶梯的具体数值大多在图里或留在系统内。因此 Android 侧需要**自建一套 Compose Theme 与组件库**，Token 取值 = OriginOS 的规格数字 + 本项目已有 `src/styles/tokens.scss` 的语义色映射。
+**结论前置**：HIG 是设计指南而非组件库，公开渠道没有可用的官方 Compose 组件包；色阶、字号阶梯的具体数值大多在图里或留在系统内。因此 Android 侧需要**自建一套 Compose Theme 与组件库**，Token 取值 = OriginOS 的规格数字 + 本项目 `ui/theme/` 的语义色（`docs/originos-design-system.md` 提供可复用基线）。
 
 ---
 
@@ -39,8 +39,8 @@ OriginOS 三理念 → 本项目的落地解释：
 
 ## 2. Design Tokens
 
-所有 Token 在 Compose 侧集中放在 `ui/theme/`：`Color.kt`、`Type.kt`、`Shape.kt`、`Spacing.kt`、`Motion.kt`、`Elevation.kt`。
-**页面与组件禁止硬编码色值 / 字号 / 圆角**，与 Web 端「只从 token 取」纪律一致。
+所有 Token 集中在 `ui/theme/`（`Color.kt`、`Type.kt`、`Shape.kt`、`Dimens.kt`、`Motion.kt`、`ShiftColors.kt`、`Theme.kt`）。
+**页面与组件禁止硬编码色值 / 字号 / 圆角**，一律从 `ui/theme/` 取。
 
 ### 2.1 色彩
 
@@ -71,7 +71,7 @@ OriginOS 色彩体系分三层：**主题色**（12 色 × 10 色阶）、**中�
 | `success` | `#047857` | `#7FD9A8` | 成功反馈 |
 | `scrim` | `#000000` 40% | `#000000` 60% | 模态遮罩 |
 
-#### (b) 班次六色（唯一真相，Web 与 Android 对齐）
+#### (b) 班次六色（唯一真相，实现见 `ui/theme/ShiftColors.kt`）
 
 | 班次 | 浅底 | 浅墨 | 深底 | 深墨 |
 |---|---|---|---|---|
@@ -84,8 +84,8 @@ OriginOS 色彩体系分三层：**主题色**（12 色 × 10 色阶）、**中�
 
 规则：
 - 班次色**只**用于班次块、图例、统计色块；强调色不参与数据配色。
-- 值班牌 / 矩阵概览条这类深青底上的班次色点，沿用 `tokens.scss` 的 `--shift-*-on-dark` 一组。
-- 加班角标橙、法定「法」、待办便笺六色、加班费胶囊三档，直接平移 `tokens.scss` 现有值（它们在浅/深两套里都已调好对比度）。
+- 值班牌 / 矩阵概览条这类深青底上的班次色点，沿用 `ShiftColors.kt` 的 on-dark 一组。
+- 加班角标橙、法定「法」、待办便笺六色、加班费胶囊三档，沿用 `Color.kt` / `ShiftColors.kt` 既有值（浅 / 深两套均已调好对比度）。
 - 遵循系统浅 / 深模式设置；默认「跟随系统」，不提供独立于系统的强制外观。
 
 ### 2.2 字体（vivo Sans）
@@ -122,7 +122,7 @@ OriginOS 实测四档 + 硬件 R 角，Compose `Shapes` 一一对应：
 | `shapePill` | 50% | `CircleShape` / `50%` | 胶囊页签、开关、FAB |
 | `shapeIndicator` | 8dp | `8.dp` | 右下角 / 顶部小标记（比 S 更小一档，仅用于 ≤24dp 装饰） |
 
-真机核对（§10）：系统设置卡片、日历事件卡均实测约 18dp 档（`M`），与上表一致；列表行 / 网格这类连续项用 `shapeSmall` 或不描圆角。
+真机核对（§9）：系统设置卡片、日历事件卡均实测约 18dp 档（`M`），与上表一致；列表行 / 网格这类连续项用 `shapeSmall` 或不描圆角。
 
 规则：同屏圆角不超过 3 档；嵌套圆角保持同心（外圆角 = 内圆角 + 内边距）；高密度区（矩阵）用 `shapeIndicator` 或直角。
 
@@ -138,7 +138,7 @@ OriginOS 实测四档 + 硬件 R 角，Compose `Shapes` 一一对应：
 - 页面统一 `WindowInsets.safeDrawing` 内边距，避开状态栏、挖孔、手势条。
 - 最小触控热区 **48dp**（HIG 无障碍要求）。
 
-**真机量得的关键尺寸**（411×905dp 窗口，密度 3.5px/dp，详见 §10）：
+**真机量得的关键尺寸**（411×905dp 窗口，密度 3.5px/dp，详见 §9）：
 
 | 对象 | 实测 | 建议 Token |
 |---|---|---|
@@ -182,7 +182,7 @@ OriginOS 实测四档 + 硬件 R 角，Compose `Shapes` 一一对应：
 
 ## 3. 信息架构与导航
 
-### 3.1 一级结构（三个 Tab，与 Web 端一致）
+### 3.1 一级结构（三个 Tab）
 
 ```
 ┌──────────────────────────────┐
@@ -247,7 +247,7 @@ OriginOS 实测四档 + 硬件 R 角，Compose `Shapes` 一一对应：
    - 格子只显示班次单字，无任何额外标记；行 / 列点击聚焦（加深底色，只聚焦一个）。
    - 虚线 / 实线细边分隔；格宽 ≥28dp 时单字 12sp 可读。
    - 点格子 → 半模态底部抽屉（仅 6 个班次色块 + 「恢复默认 / 取消 / 保存」；若已有加班且新班次不支持加班，显示黄色提示将清除）。
-4. **图例**：六色图例固定在矩阵下方（随内容滚动或在底部悬浮条，二选一，见待决项）。
+4. **图例**：六色图例紧随矩阵下方，随内容滚动。
 
 ### 4.3 设置
 
@@ -314,40 +314,30 @@ OriginOS 实测四档 + 硬件 R 角，Compose `Shapes` 一一对应：
 
 ---
 
-## 8. Android 工程落地结构（建议）
+## 8. Android 工程落地结构
 
 ```
-app/src/main/java/…/shift/
+app/src/main/java/com/huawenda/shift/
 ├── ui/
-│   ├── theme/          Color.kt Type.kt Shape.kt Spacing.kt Motion.kt Theme.kt
-│   ├── components/     第 5 节各组件（AppTopBar / SectionCard / HalfSheet / ShiftChip …）
-│   ├── overview/       OverviewScreen 及子块（值班牌 / 月历 / 待办 / 四块统计）
+│   ├── theme/          Color.kt Type.kt Shape.kt Dimens.kt Motion.kt ShiftColors.kt Theme.kt
+│   ├── components/     第 5 节各组件与弹层（WebComponents / OriginComponents / OriginPolished / GroupTabs …）
+│   ├── overview/       OverviewScreen（值班牌 / 月历 / 待办 / 四块统计）
 │   ├── matrix/         MatrixScreen 及矩阵网格
-│   ├── settings/       SettingsScreen 及子页
-│   └── wizard/         WizardScreen
-├── domain/             纯 Kotlin 规则（班次、班序、结算月、加班、事假、统计、备份）——移植 src/data/
-├── data/               Room / DataStore + 备份 v5 序列化
+│   ├── settings/       SettingsScreen / PatternSection / MemberSection
+│   ├── wizard/         WizardScreen
+│   └── AppViewModel.kt
+├── domain/             纯 Kotlin 规则（shift / pattern / period / rules / stats / backup / calendar / importer / roster）
+├── data/               RosterRepository + DataStore 单键 JSON + SAF 备份 + CSV/XLSX 解析
 └── MainActivity.kt
 ```
 
-- 业务规则全部放 `domain/`（纯 Kotlin、可 JVM 单测，对应现有 vitest 用例），Compose 层只做展示。
-- Token 与组件先行：先落 `ui/theme` + `ui/components`，再拼页面；组件 Storybook 可用 `@Preview` 覆盖浅 / 深 / 大字号三态。
-- 数据模型与备份格式 **v5** 保持与 Web 端可互通（同格式 JSON），保证用户可导出迁移。
+- 业务规则全部放 `domain/`（纯 Kotlin、可 JVM 单测），Compose 层只做展示。
+- 备份格式固定 **v5**（`domain/backup/BackupCodec.kt`），由单测覆盖字段级读写往返。
+- 组件 `@Preview` 覆盖浅 / 深 / 大字号三态。
 
 ---
 
-## 9. 待决项（动手前需要确认）
-
-1. **品牌主色**：继续沿用现有深青 `#1B6C80`，还是改用 OriginOS 系统默认蓝？本文按深青写的。
-2. **图标来源**：接受 Material Symbols，还是要求更贴近 OriginOS 的原创造型图标（需自绘 SVG / Compose Path，成本更高）？
-3. **矩阵格宽与目标机型**：Android 手机竖屏一行看不了多少天，是否接受「矩阵以横屏 / 平板为主，竖屏必须横向滚动」？这决定格子能否做到 30dp 以上。
-4. **最小支持版本**：`minSdk` 定 26 / 28 / 31？（影响 `ModalBottomSheet`、动态取色与预测返回手势的可用实现。）
-5. **是否接入系统动态取色（Material You）**：OriginOS 本身强调主题色体系与统一语义，本文建议**关闭**动态取色、固定品牌主色，两套主题自管理。
-6. **一级页面默认顺序**：本文按 Web 端默认落「月度概览」；Android 上是否仍把概览作为首屏？
-
----
-
-## 10. 真机实测补充（vivo V2408A · OriginOS 17）
+## 9. 真机实测补充（vivo V2408A · OriginOS 17）
 
 采集方式：`adb exec-out screencap` + `uiautomator dump`，系统分辨率 1440×3168、密度 560dpi（3.5px/dp），换算逻辑窗口约 **411×905dp**。截图存于 `docs/android-ref/screens/`（缩至 540 宽，仅作规范参照）。
 
@@ -361,7 +351,7 @@ app/src/main/java/…/shift/
 | `06-recents.png` | 最近任务堆叠卡片、背景虚化、圆角、关闭按钮 |
 | `07-volume-panel.png` | 音量胶囊、静音独立胶囊、侧边贴边布局 |
 
-### 10.1 实测尺寸（px ÷ 3.5 = dp）
+### 9.1 实测尺寸（px ÷ 3.5 = dp）
 
 | 对象 | 实测 dp |
 |---|---|
@@ -376,7 +366,7 @@ app/src/main/java/…/shift/
 | 列表项文字 | 主文字约 15sp；小字约 12sp（分组标题 h≈17.4） |
 | 状态栏 | 约 38dp（内容从 y=38 起） |
 
-### 10.2 对第 2、5、6 节的修订 / 佐证
+### 9.2 对第 2、5、6 节的修订 / 佐证
 
 1. **页面节奏以 20dp 为边距、8dp 为栅格**——真机完全一致，卡片直接铺到 411−40=371dp，没有额外嵌套边距。
 2. **列表行高 54dp、开关整行可点**：`ListRow` 不用 48dp 默认最小高度，统一 `minHeight(54.dp)`，`toggleable` 包整行。
@@ -389,7 +379,7 @@ app/src/main/java/…/shift/
 9. **底部操作使用悬浮胶囊 / 圆形按钮并避开手势条**（距底约 16dp + 手势区），比通栏按钮更轻；确认类主操作仍建议通栏或大胶囊，保证热区 ≥48dp。
 10. **动画基调为弹簧 + 模糊过渡**：最近任务堆叠与退出、控制中心展开均带背景渐进模糊与卡片位移，印证 §2.6 采用 Spring + 可打断方案。
 
-### 10.3 采集脚本（可复现）
+### 9.3 采集脚本（可复现）
 
 ```bash
 adb exec-out screencap -p > out.png                       # 原图 1440×3168
