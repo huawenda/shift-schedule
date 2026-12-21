@@ -208,6 +208,7 @@ minSdk = 26，已具备自适应图标（`mipmap-anydpi-v26/ic_launcher*.xml`）
 | B7 金额口径 | ✅ 已修复（文档） | README 改为「`Double` + 分位舍入（`roundMoney`）」；删除未使用的 `parseDecimal` |
 | C1 文档 | ✅ 已修复 | 新增 `docs/ui-guide.md`（按 Web 复刻现状）；README、AGENTS 同步 |
 | C2 命名 | ✅ 已修复 | 全局统一为 `App*`：`AppTheme / AppDimens / AppColors / AppTypography / AppShapes / AppMotion / AppNavItem / AppBottomBar` 与 `AppTopBar / AppCard / AppButton / AppDialog / AppTextField…`；`WebComponents.kt` 拆分后随旧名移除，`Theme.kt` 的 `webColorScheme → appColorScheme` |
+| 文档系统 | ✅ 已建立 | `docs/README.md` 文档地图 + `architecture` / `domain-rules` / `data-and-backup` / `development` / `build-and-release` / `decisions` 六份新文档；「改什么同步哪份」见地图 §2 |
 
 **本轮后 Lint**：0 error / 15 warning（全部为版本提示：6 `NewerVersionAvailable` + 6 `GradleDependency` + 2 `AndroidGradlePluginVersion` + 1 `OldTargetApi`），无代码类警告。
 

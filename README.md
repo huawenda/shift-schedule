@@ -40,6 +40,14 @@ cd android
 
 ## 文档
 
+文档地图见 [docs/README.md](docs/README.md)（含「改什么同步哪份文档」规则）。常用入口：
+
 - [AGENTS.md](AGENTS.md) — 开发前必读与硬规则
-- [docs/ui-guide.md](docs/ui-guide.md) — Android UI 现状说明（Web 移动端复刻：token、组件、页面结构）
-- [docs/architecture-audit.md](docs/architecture-audit.md) — 2026-12-21 架构审查报告（问题清单与处理顺序）
+- [docs/architecture.md](docs/architecture.md) — 分层、数据流与关键流程
+- [docs/domain-rules.md](docs/domain-rules.md) — 业务规则与统计口径
+- [docs/data-and-backup.md](docs/data-and-backup.md) — 本地存储、备份 v5 与表格导入格式
+- [docs/ui-guide.md](docs/ui-guide.md) — UI token / 组件 / 页面结构
+- [docs/development.md](docs/development.md) — 开发约定、测试与常见坑
+- [docs/build-and-release.md](docs/build-and-release.md) — 构建、签名、发版、CI 与工具脚本
+- [docs/decisions.md](docs/decisions.md) — 关键决策记录
+- [docs/architecture-audit.md](docs/architecture-audit.md) — 2026-12-21 架构审计快照与整改进展
