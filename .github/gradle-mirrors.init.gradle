@@ -1,0 +1,26 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+// CI 用的 Gradle 镜像：GitHub runner 出口 IP 访问 Maven Central 常被 429 限流，
+// 这里把 mavenCentral() / gradlePluginPortal() 重定向到阿里云镜像，google() 保持不变。
+def mirrorCentral = 'https://maven.aliyun.com/repository/public'
+def mirrorPlugin = 'https://maven.aliyun.com/repository/gradle-plugin'
+
+def rewriteRepos = { repos ->
+    repos.all { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def host = repo.url?.host ?: ''
+            if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') {
+                repo.url = new URI(mirrorCentral)
+            } else if (host == 'plugins.gradle.org') {
+                repo.url = new URI(mirrorPlugin)
+            }
+        }
+    }
+}
+
+settingsEvaluated { settings ->
+    rewriteRepos(settings.pluginManagement.repositories)
+    rewriteRepos(settings.dependencyResolutionManagement.repositories)
+}
+allprojects {
+    rewriteRepos(repositories)
+}
