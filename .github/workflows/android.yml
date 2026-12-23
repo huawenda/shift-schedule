@@ -21,6 +21,9 @@ jobs:
       # runner 已预装 Android SDK（ANDROID_HOME=/usr/local/lib/android/sdk）且已接受许可；
       # 不再用 setup-android@v3——它会对 cmdline-tools 16 执行已下线的 `sdkmanager tools` 导致失败
       - uses: gradle/actions/setup-gradle@v4
+      # Windows 上提交的 gradlew 可能丢失可执行位（100644），在 Linux runner 显式补上
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
       - name: Lint
