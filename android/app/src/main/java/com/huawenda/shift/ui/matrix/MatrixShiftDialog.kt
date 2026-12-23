@@ -1,5 +1,6 @@
 package com.huawenda.shift.ui.matrix
 
+import com.huawenda.shift.ui.components.rememberDialogEnterModifier
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,6 +67,7 @@ internal fun MatrixShiftDialog(
     var selected by remember { mutableStateOf(existing?.shift ?: template ?: ShiftType.DAY) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        val enterModifier = rememberDialogEnterModifier()
         Box(
             Modifier
                 .fillMaxSize()
@@ -74,7 +76,7 @@ internal fun MatrixShiftDialog(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(enterModifier),
                 shape = RoundedCornerShape(16.dp),
                 color = c.surface,
                 border = BorderStroke(0.5.dp, c.divider),

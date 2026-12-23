@@ -12,6 +12,7 @@
 | [domain-rules.md](domain-rules.md) | 业务口径：结算月、班序、加班/法定/事假、统计与薪资、待办、成员/分组/本人、导入 | 动任何业务逻辑前 |
 | [data-and-backup.md](data-and-backup.md) | 本地存储键与 JSON、备份 v5 格式、导入校验、损坏恢复、表格导入格式 | 改数据模型、备份、导入导出时 |
 | [ui-guide.md](ui-guide.md) | 颜色/字阶/尺寸 token、组件清单、页面结构 | 改界面、加控件时 |
+| [motion-guide.md](motion-guide.md) | 动效原则、timing/spring token、分组件动效规格、全盘审计与整改顺序 | 加/改动效、写过渡与选中反馈前 |
 | [development.md](development.md) | 环境、目录归位、命名约定、测试写法、常见坑 | 上手开发、写测试时 |
 | [build-and-release.md](build-and-release.md) | 构建命令、签名、R8、图标/农历数据工具、CI、发版清单 | 打包、发布、改构建时 |
 | [decisions.md](decisions.md) | 关键取舍及原因（纯安卓、复刻 Web、系统字体、Double 口径等） | 想推翻旧设计前 |
@@ -24,6 +25,7 @@
 | 业务规则 / 计算公式 | [domain-rules.md](domain-rules.md)、对应 JVM 单测；影响展示时同步 [ui-guide.md](ui-guide.md) |
 | 数据模型字段 / 存储键 / 备份格式 | [data-and-backup.md](data-and-backup.md)、`BackupCodec` 相关单测；否则旧备份无法读回 |
 | 新增 / 调整 UI 组件、token、页面结构 | [ui-guide.md](ui-guide.md) |
+| 新增 / 调整动效、过渡、选中反馈 | [motion-guide.md](motion-guide.md) |
 | 构建脚本、依赖、签名、CI、工具脚本 | [build-and-release.md](build-and-release.md) |
 | 分层、依赖方向、跨模块流程 | [architecture.md](architecture.md) |
 | 推翻或新增重要取舍 | [decisions.md](decisions.md)（追加一条，不改旧条目） |

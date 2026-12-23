@@ -1,5 +1,6 @@
 package com.huawenda.shift.ui.components
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.huawenda.shift.domain.period.MonthKey
 import com.huawenda.shift.domain.period.Periods
 import com.huawenda.shift.ui.theme.AppDimens
+import com.huawenda.shift.ui.theme.AppMotion
 import com.huawenda.shift.ui.theme.AppTheme
 
 /** 顶栏（Web TopBar）：月份胶囊（‹ 月份 › 回到本月）+ 右侧主题切换。 */
@@ -73,14 +76,21 @@ fun AppTopBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TopBarArrow(Icons.Filled.KeyboardArrowLeft, "上一期", onPrev)
-                Text(
-                    Periods.formatMonthTitle(monthKey),
-                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                    color = c.textPrimary,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(min = 104.dp).padding(horizontal = 4.dp),
-                )
+                // 切月时月份文字短淡入淡出，不做横向滑动
+                Crossfade(
+                    targetState = Periods.formatMonthTitle(monthKey),
+                    animationSpec = AppMotion.fadeFast,
+                    label = "monthTitle",
+                ) { title ->
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(min = 104.dp).padding(horizontal = 4.dp),
+                    )
+                }
                 TopBarArrow(Icons.Filled.KeyboardArrowRight, "下一期", onNext)
                 Spacer(Modifier.width(2.dp))
                 Surface(
@@ -181,7 +191,8 @@ fun AppPageHead(
     val c = AppTheme.colors
     Column(modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = AppDimens.pageMargin, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 标题行固定最小高度 = 分段控件高度，避免带/不带右侧控件时页头高度不一致
+            Row(Modifier.fillMaxWidth().heightIn(min = AppDimens.segmentHeight), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineSmall,

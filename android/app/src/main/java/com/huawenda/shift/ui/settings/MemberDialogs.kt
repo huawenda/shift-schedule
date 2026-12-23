@@ -1,5 +1,10 @@
 package com.huawenda.shift.ui.settings
 
+import com.huawenda.shift.ui.theme.AppMotion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import com.huawenda.shift.ui.components.rememberDialogEnterModifier
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,12 +93,13 @@ internal fun MemberSortDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        val enterModifier = rememberDialogEnterModifier()
         Box(
             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).then(enterModifier),
                 shape = RoundedCornerShape(20.dp),
                 color = c.surface,
                 border = BorderStroke(0.5.dp, c.divider),
@@ -188,11 +194,29 @@ internal fun ReorderableCollectionItemScope.SortRow(
     isDragging: Boolean,
 ) {
     val c = AppTheme.colors
+    val lift by animateFloatAsState(
+        targetValue = if (isDragging) 1f else 0f,
+        animationSpec = AppMotion.springFast,
+        label = "sortLift",
+    )
+    val rowBg by animateColorAsState(
+        targetValue = if (isDragging) c.surfaceSelected else c.surface,
+        animationSpec = AppMotion.fadeColorFast,
+        label = "sortRowBg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(42.dp)
-            .background(if (isDragging) c.surfaceSelected else c.surface)
+            .graphicsLayer {
+                val s = 1f + 0.02f * lift
+                scaleX = s
+                scaleY = s
+                shadowElevation = 6.dp.toPx() * lift
+                shape = RoundedCornerShape(8.dp)
+                clip = false
+            }
+            .background(rowBg)
             .padding(start = 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,17 +1,31 @@
 package com.huawenda.shift
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -19,9 +33,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,15 +44,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.ViewModelProvider
 import com.huawenda.shift.domain.period.MonthKey
 import com.huawenda.shift.domain.period.Periods
 import com.huawenda.shift.ui.AppViewModel
@@ -50,16 +72,22 @@ import com.huawenda.shift.ui.components.AppDialogNotice
 import com.huawenda.shift.ui.matrix.MatrixScreen
 import com.huawenda.shift.ui.overview.OverviewScreen
 import com.huawenda.shift.ui.settings.SettingsScreen
+import com.huawenda.shift.ui.theme.AppDimens
+import com.huawenda.shift.ui.theme.AppMotion
 import com.huawenda.shift.ui.theme.AppTheme
 import com.huawenda.shift.ui.theme.ThemeMode
 import com.huawenda.shift.ui.wizard.WizardScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 系统开屏（深青底 + 昼夜图形）退出后，由 Compose 品牌开屏无缝接上，读完数据淡入应用
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val vm = ViewModelProvider(this, AppViewModel.factory(application as ShiftApplication))[AppViewModel::class.java]
+        // 只有进程冷启动（数据尚未读完）才展示品牌开屏；旋转/重建直接进页面
+        val isColdStart = !vm.loaded.value
         setContent {
-            val vm: AppViewModel = viewModel(factory = AppViewModel.factory(application as ShiftApplication))
             val mode by vm.themeMode.collectAsState()
             val darkTheme = when (mode) {
                 ThemeMode.LIGHT -> false
@@ -85,14 +113,28 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val loaded by vm.loaded.collectAsState()
                     val roster by vm.roster.collectAsState()
-                    when {
-                        !loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        roster.members.isEmpty() -> WizardScreen(vm)
-                        else -> AppRoot(
-                            vm = vm,
-                            darkTheme = darkTheme,
-                            onToggleTheme = { vm.setThemeMode(if (darkTheme) ThemeMode.LIGHT else ThemeMode.DARK) },
-                        )
+                    // 品牌开屏至少展示 450ms，避免数据加载过快时只闪一帧
+                    val splashStart = remember { SystemClock.elapsedRealtime() }
+                    var splashVisible by remember { mutableStateOf(isColdStart) }
+                    LaunchedEffect(loaded) {
+                        if (splashVisible && loaded) {
+                            val elapsed = SystemClock.elapsedRealtime() - splashStart
+                            if (elapsed < AppMotion.splashHoldMs) delay(AppMotion.splashHoldMs - elapsed)
+                            splashVisible = false
+                        }
+                    }
+                    Crossfade(targetState = splashVisible, animationSpec = AppMotion.splashCrossfade, label = "splashToApp") { showSplash ->
+                        if (showSplash) {
+                            SplashBrand()
+                        } else if (roster.members.isEmpty()) {
+                            WizardScreen(vm)
+                        } else {
+                            AppRoot(
+                                vm = vm,
+                                darkTheme = darkTheme,
+                                onToggleTheme = { vm.setThemeMode(if (darkTheme) ThemeMode.LIGHT else ThemeMode.DARK) },
+                            )
+                        }
                     }
                 }
                 if (corrupt) {
@@ -116,6 +158,52 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * 品牌开屏：深青底（与系统 Splash 同色）+ 昼夜图形 + 应用名，图形轻微放大淡入；
+ * 数据加载完成后由 Crossfade 淡入应用主体。
+ */
+@Composable
+private fun SplashBrand() {
+    val bg = colorResource(R.color.ic_launcher_background)
+    val c = AppTheme.colors
+    val scale = remember { Animatable(0.86f) }
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, AppMotion.springBouncy)
+    }
+    val progress = ((scale.value - 0.86f) / 0.14f).coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier.fillMaxSize().background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                alpha = progress
+            },
+        ) {
+            Image(
+                painter = painterResource(R.drawable.splash_mark),
+                contentDescription = null,
+                modifier = Modifier.size(116.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "昼夜",
+                style = MaterialTheme.typography.headlineMedium,
+                color = c.plaqueText,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "个人倒班记录本",
+                style = MaterialTheme.typography.labelMedium,
+                color = c.plaqueMuted,
+            )
         }
     }
 }
@@ -153,14 +241,40 @@ private fun AppRoot(
             )
         },
     ) { inner ->
-        // 概览页与设置页允许内容穿过悬浮底栏（页面自带底部渐隐遮罩）；矩阵页仍裁剪在底栏之上
-        val contentBottom = if (tab == MainTab.Matrix) inner.calculateBottomPadding() else 0.dp
-        Box(Modifier.fillMaxSize().padding(bottom = contentBottom)) {
-            val onMonthChange: (MonthKey) -> Unit = { monthText = Periods.monthKeyToString(it) }
-            when (tab) {
-                MainTab.Matrix -> MatrixScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)
-                MainTab.Overview -> OverviewScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)
-                MainTab.Settings -> SettingsScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)
+        // 三个一级页各自保存 rememberSaveable 状态（滚动位置、筛选、视图模式等），
+        // 切到别的页再切回来时恢复到离开前，不重新初始化
+        val tabStates = rememberSaveableStateHolder()
+        val onMonthChange: (MonthKey) -> Unit = { monthText = Periods.monthKeyToString(it) }
+        // 切页位移与底栏指示块共用同一弹簧规格：向右切换时新页自右侧轻移进入、旧页向左让出，
+        // 反向对称；淡入用 fadeMedium、淡出用 fadeFast，与指示块同步起止
+        val shiftPx = with(LocalDensity.current) { AppDimens.tabSwitchShift.roundToPx() }
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                val direction = if (forward) 1 else -1
+                (
+                    slideInHorizontally(animationSpec = AppMotion.springOffset) { shiftPx * direction } +
+                        fadeIn(animationSpec = AppMotion.fadeMedium)
+                    ) togetherWith (
+                    slideOutHorizontally(animationSpec = AppMotion.springOffset) { -shiftPx * direction } +
+                        fadeOut(animationSpec = AppMotion.fadeFast)
+                    )
+            },
+            label = "tabSwitch",
+        ) { current ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = if (current == MainTab.Matrix) inner.calculateBottomPadding() else 0.dp),
+            ) {
+                tabStates.SaveableStateProvider(current.name) {
+                    when (current) {
+                        MainTab.Matrix -> MatrixScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)
+                        MainTab.Overview -> OverviewScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)
+                        MainTab.Settings -> SettingsScreen(vm, monthKey, onMonthChange, darkTheme, onToggleTheme)
+                    }
+                }
             }
         }
     }

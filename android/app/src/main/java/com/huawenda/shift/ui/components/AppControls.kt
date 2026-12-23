@@ -1,20 +1,25 @@
 package com.huawenda.shift.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,16 +49,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.huawenda.shift.ui.theme.AppDimens
+import com.huawenda.shift.ui.theme.AppMotion
 import com.huawenda.shift.ui.theme.AppTheme
 
-/** 分段控件（Web .segmented）：1px 边槽 + 墨底白字选中块。 */
+/** 分段控件（Web .segmented）：1px 边槽 + 墨底白字选中块；选中块在轨道内按选项宽度滑动。 */
 @Composable
 fun AppSegmented(
     options: List<String>,
@@ -64,37 +73,93 @@ fun AppSegmented(
 ) {
     val c = AppTheme.colors
     val onSelected = c.onBrand
-    Row(
+    val containerHeight = AppDimens.segmentHeight.coerceAtLeast(34.dp)
+    val itemHeight = containerHeight - 4.dp
+    val selected = selectedIndex.coerceIn(0, options.lastIndex)
+    var itemWidths by remember(options.size) { mutableStateOf(IntArray(options.size)) }
+    val startPx = itemWidths.take(selected).sum()
+    val selectedWidthPx = itemWidths.getOrElse(selected) { 0 }
+    Box(
         modifier = modifier
-            .height(AppDimens.segmentHeight.coerceAtLeast(34.dp))
+            .height(containerHeight)
             .clip(RoundedCornerShape(AppDimens.controlRadius))
             .border(0.5.dp, c.divider, RoundedCornerShape(AppDimens.controlRadius))
             .background(c.surface)
             .padding(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Box(
-                modifier = (if (fillWidth) Modifier.weight(1f) else Modifier)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(if (selected) c.textPrimary else Color.Transparent)
-                    .clickable { if (!selected) onSelect(index) }
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
+        Box(Modifier.height(itemHeight)) {
+            // 选中墨块在底层滑动；宽度量出后才挂载，首次进入直接落在选中项、不播入场动画
+            Box(Modifier.matchParentSize()) {
+                if (selectedWidthPx > 0) {
+                    SegmentedIndicator(startPx = startPx, widthPx = selectedWidthPx, color = c.textPrimary)
+                }
+            }
+            Row(
+                modifier = (if (fillWidth) Modifier.fillMaxWidth() else Modifier).fillMaxHeight(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (selected) onSelected else c.textSecondary,
-                    maxLines = 1,
-                )
+                options.forEachIndexed { index, label ->
+                    val isSelected = index == selected
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = (if (fillWidth) Modifier.weight(1f) else Modifier)
+                            .height(itemHeight)
+                            .onSizeChanged { size ->
+                                if (itemWidths.getOrNull(index) != size.width) {
+                                    itemWidths = itemWidths.copyOf().also { it[index] = size.width }
+                                }
+                            }
+                            .clip(RoundedCornerShape(5.dp))
+                            // 滑块本身即反馈，不再叠加水波纹
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                            ) { if (!isSelected) onSelect(index) }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val textColor by animateColorAsState(
+                            targetValue = if (isSelected) onSelected else c.textSecondary,
+                            animationSpec = AppMotion.fadeColorFast,
+                            label = "segTextColor",
+                        )
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = textColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+/** 分段控件选中块：位置与宽度共用弹簧 token，跟随选中项实际宽度。 */
+@Composable
+private fun SegmentedIndicator(startPx: Int, widthPx: Int, color: Color) {
+    val density = LocalDensity.current
+    val start by animateDpAsState(
+        targetValue = with(density) { startPx.toDp() },
+        animationSpec = AppMotion.springDefaultDp,
+        label = "segIndicatorStart",
+    )
+    val width by animateDpAsState(
+        targetValue = with(density) { widthPx.toDp() },
+        animationSpec = AppMotion.springDefaultDp,
+        label = "segIndicatorWidth",
+    )
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(start.roundToPx(), 0) }
+            .width(width)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(5.dp))
+            .background(color),
+    )
 }
 
 enum class AppButtonKind { Default, Primary, Danger, Quiet }
@@ -323,6 +388,7 @@ internal fun SelectOptionSheet(
             decorFitsSystemWindows = false,
         ),
     ) {
+        val enterModifier = rememberSheetEnterModifier()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -333,6 +399,7 @@ internal fun SelectOptionSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
+                    .then(enterModifier)
                     // 吞掉弹层内部空白处的点击，避免穿透到遮罩触发关闭
                     .pointerInput(Unit) { detectTapGestures(onTap = {}) },
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),

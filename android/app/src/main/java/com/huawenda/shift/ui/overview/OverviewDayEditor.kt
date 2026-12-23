@@ -1,6 +1,8 @@
 package com.huawenda.shift.ui.overview
 
+import com.huawenda.shift.ui.components.rememberDialogEnterModifier
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +67,7 @@ import com.huawenda.shift.ui.components.AppSegmented
 import com.huawenda.shift.ui.components.TextFieldCore
 import com.huawenda.shift.ui.components.AppTextField
 import com.huawenda.shift.ui.theme.AppDimens
+import com.huawenda.shift.ui.theme.AppMotion
 import com.huawenda.shift.ui.theme.AppTheme
 import com.huawenda.shift.ui.theme.shiftTone
 
@@ -107,6 +110,7 @@ internal fun DayEditorDialog(
     ) {
         // 必须在 Dialog 内容内部取 FocusManager，才能清掉该弹窗窗口内的输入焦点
         val focusManager = LocalFocusManager.current
+        val enterModifier = rememberDialogEnterModifier()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -116,7 +120,7 @@ internal fun DayEditorDialog(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).then(enterModifier),
                 shape = RoundedCornerShape(16.dp),
                 color = c.surface,
                 border = BorderStroke(0.5.dp, c.divider),
@@ -158,7 +162,8 @@ internal fun DayEditorDialog(
                             .height(if (existing != null) 414.dp else 374.dp),
                     ) {
                         Box(Modifier.fillMaxWidth().weight(1f)) {
-                        if (tab == 1) {
+                        Crossfade(targetState = tab, animationSpec = AppMotion.fadeFast, label = "dayEditorTab") { currentTab ->
+                        if (currentTab == 1) {
                             // 待办页：顶部新增输入行，下方列表 / 空态铺满剩余高度
                             Column(Modifier.fillMaxSize().padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -186,9 +191,7 @@ internal fun DayEditorDialog(
                                 AppEmptyBox("这一天还没有待办。", Modifier.fillMaxWidth().weight(1f))
                             } else {
                                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                                    todos.forEach { todo ->
-                                        TodoRow(todo = todo, onToggle = onToggleTodo, onRemove = onRemoveTodo)
-                                    }
+                                    AnimatedTodoItems(todos = todos, onToggle = onToggleTodo, onRemove = onRemoveTodo)
                                 }
                             }
                             }
@@ -362,6 +365,7 @@ internal fun DayEditorDialog(
                                     onSelect = { leaveDuration = if (it == 0) LeaveDuration.HALF else LeaveDuration.FULL },
                                 )
                             }
+                        }
                         }
                         }
                         }

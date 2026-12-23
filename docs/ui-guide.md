@@ -14,8 +14,9 @@
 4. 手机竖屏单列（411dp 基准）；页面左右边距 `pageMargin = 12dp`。
 5. 层级靠底色差 + 1dp 细线，不靠重阴影；卡片无投影。
 6. 全面屏：`enableEdgeToEdge()`；状态栏背景由页面顶栏延伸（`AppTopBar` 内部自带 `statusBarsPadding`），页面本体不再额外加状态栏内边距。
-7. 概览页与设置页的内容穿过悬浮底栏直达屏幕最底部；悬浮胶囊保持不透明，仅在胶囊底边到屏幕下沿的窄条（约 29dp，与参考的 Telegram 底栏一致）加 `BottomBarBottomFade` 自上而下渐隐到画布色。矩阵页裁剪在底栏之上，不穿透。
+7. 概览页与设置页的内容穿过悬浮底栏直达屏幕最底部；悬浮胶囊保持不透明，`BottomBarBottomFade` 自胶囊顶部略上方（中线往上多 28dp）到屏幕下沿线性渐隐到画布色。矩阵页裁剪在底栏之上，不穿透。
 8. 点击空白统一由 `MainActivity` 的 `Surface.pointerInput` 清焦；弹层内输入框另由弹层自己处理（`TextFieldCore` 捕获外部点击）。
+9. 冷启动开屏：系统 SplashScreen（`Theme.ShiftSchedule.Splash` + `core-splashscreen`）用深青品牌底 `ic_launcher_background` + `splash_mark` 图形；系统开屏退出后由 Compose `SplashBrand`（同底色 + 图形 + 「昼夜 / 个人倒班记录本」，图形轻微放大淡入）无缝接上，`vm.loaded` 且至少展示 450ms 后 `Crossfade(260ms)` 淡入应用；仅进程冷启动展示，Activity 重建/旋转直接进页面，不再有转圈加载线。
 
 ---
 
@@ -28,7 +29,8 @@
 | `canvas` | `#F2F4F6` | `#0B0E12` | 页面画布 |
 | `surface` | `#FFFFFF` | `#161B22` | 卡片 / 顶栏 / 面板 |
 | `surfaceTint` | `#FBFCFD` | `#1B2129` | 卡片内浅层 |
-| `surfaceVariant` | `#F4F6F8` | `#1E242C` | 悬浮底栏、分组底 |
+| `surfaceVariant` | `#F4F6F8` | `#1E242C` | 悬浮底栏、输入底 |
+| `tabSelected` | `#FFFFFF` | `#2C3642` | 分组页签选中胶囊（轨道复用成员瓦片底色 `surfaceSelected`） |
 | `surfaceContainer` | `#F6F8F9` | `#11161C` | 输入框、tile 底 |
 | `surfaceSelected` | `#EBEDEE` | `#262E37` | 选中底、底栏指示块 |
 | `divider` / `dividerStrong` / `rule` / `gridLine` | `#E1E5E8` / `#C2C9CE` / `#EDF0F2` / `#E1E5E8` | `#272F37` / `#3D4750` / `#1E252C` / `#272F37` | 分隔线 / 矩阵线 |
@@ -80,7 +82,7 @@
 | 类别 | 值 |
 |---|---|
 | 页面 | 左右 `pageMargin = 12`；块间距 `blockGap = 12`；底部 `24` |
-| 顶栏 `AppTopBar` | 高 56；月份胶囊高 36、箭头热区 32；图标按钮 36 |
+| 顶栏 `AppTopBar` | 高 56；月份胶囊高 32、箭头热区 32；图标按钮 36 |
 | 悬浮底栏 | 高 54、距上 6、距底 8、指示块内缩 2、单项左右内边距 24；胶囊宽度与选中块宽度随各项「图标 + 文本」自适应，整体水平居中、不等分定宽 |
 | 控件 | 控件高 36、按钮高 34、最小触控 48、图标按钮 36（热区 44） |
 | 圆角 | 卡片 10、面板 12、对话框 12、控件 6、小标记 3、子元素 4 |
@@ -88,7 +90,7 @@
 | 分段页签 | 高 34、内缩 1 |
 | 矩阵 | 姓名列 88、日期列 34、表头 44、行高 38、色块间距 4 |
 
-动效（`ui/theme/Motion.kt`）：`springFast`(0.82/900)、`springDefault`(0.80/420)、`springSlow`(0.85/220)、`fadeFast`(160ms)、`fadeMedium`(240ms)。底栏要求「只保留选中块滑动，不要水波纹 / 光晕」。
+动效（`ui/theme/Motion.kt`）：`springFast`(0.82/900)、`springDefault`(0.80/420)、`springSlow`(0.85/220)、`fadeFast`(160ms)、`fadeMedium`(240ms)。使用规则、分组件规格与整改顺序见 [motion-guide.md](motion-guide.md)；底栏要求「只保留选中块滑动，不要水波纹 / 光晕」。
 
 ---
 

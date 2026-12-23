@@ -147,6 +147,7 @@ fun AppDialog(
     ) {
         // 必须在 Dialog 内容内部取 FocusManager，才能清掉该弹窗窗口内的输入焦点
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        val enterModifier = rememberDialogEnterModifier()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -156,7 +157,7 @@ fun AppDialog(
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).then(enterModifier),
                 shape = RoundedCornerShape(20.dp),
                 color = c.surface,
                 border = BorderStroke(0.5.dp, c.divider),

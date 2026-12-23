@@ -15,7 +15,7 @@ object AppDimens {
     // 顶栏（Web TopBar：h-14 = 56dp）
     val topBarHeight = 56.dp
     val topBarPadding = 12.dp
-    val monthPillHeight = 36.dp
+    val monthPillHeight = 32.dp
     val monthPillArrow = 32.dp
     val topIconButton = 36.dp
 
@@ -25,6 +25,9 @@ object AppDimens {
     val floatingBarBottom = 8.dp
     val floatingBarIndicatorInset = 2.dp
     val floatingBarItemPadding = 24.dp
+
+    // 一级页切换时内容跟随底栏滑动方向的轻微位移
+    val tabSwitchShift = 20.dp
 
     // 按钮与控件
     val controlHeight = 36.dp

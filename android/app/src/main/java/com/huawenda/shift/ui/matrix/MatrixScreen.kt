@@ -1,5 +1,7 @@
 package com.huawenda.shift.ui.matrix
 
+import com.huawenda.shift.ui.theme.AppMotion
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -343,12 +345,15 @@ fun MatrixScreen(
                                     val isToday = date == todayWorkday
                                     val weekend = DateUtils.isWeekend(date)
                                     val isFocused = focusedDate == date
-                                    val bg = when {
-                                        isFocused -> c.brandSoft
-                                        isToday -> c.brandContainer
-                                        weekend -> c.surfaceTint
-                                        else -> Color.Transparent
-                                    }
+                                    val bg by animateColorAsState(
+                                        targetValue = when {
+                                            isFocused -> c.brandSoft
+                                            isToday -> c.brandContainer
+                                            else -> Color.Transparent
+                                        },
+                                        animationSpec = AppMotion.fadeColorFast,
+                                        label = "dateHeaderBg",
+                                    )
                                     Column(
                                         modifier = Modifier
                                             .width(dayWidth)
@@ -377,13 +382,17 @@ fun MatrixScreen(
                                                 fontFeatureSettings = "tnum",
                                                 fontWeight = if (isToday || isFocused) FontWeight.Bold else FontWeight.Medium,
                                             ),
-                                            color = if (isToday || isFocused) c.textPrimary else c.textSecondary,
+                                            color = when {
+                                                isToday || isFocused -> c.textPrimary
+                                                weekend -> c.danger
+                                                else -> c.textSecondary
+                                            },
                                         )
                                         Spacer(Modifier.height(1.dp))
                                         Text(
                                             DateUtils.weekdayLabel(date),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 11.sp),
-                                            color = c.textTertiary,
+                                            color = if (weekend) c.danger else c.textTertiary,
                                         )
                                     }
                                 }
@@ -392,26 +401,26 @@ fun MatrixScreen(
                         HorizontalDivider(thickness = 0.5.dp, color = c.gridLine)
                         // 成员行：只在矩阵内部纵向滚动，仅组合可见行
                         LazyColumn(Modifier.width(totalWidth).weight(1f)) {
-                            itemsIndexed(visibleMembers, key = { _, member -> member.id }) { index, member ->
+                            itemsIndexed(visibleMembers, key = { _, member -> member.id }) { _, member ->
                             val shifts = shiftsByMember[member.id].orEmpty()
                             val rowFocused = focusedMemberId == member.id
                             val isSelf = selfId == member.id
+                            val rowBg by animateColorAsState(
+                                targetValue = if (rowFocused) c.brandSoft else Color.Transparent,
+                                animationSpec = AppMotion.fadeColorFast,
+                                label = "matrixRowBg",
+                            )
                             Row(
                                 modifier = Modifier
                                     .width(totalWidth)
                                     .height(ROW_HEIGHT.dp)
-                                    .background(if (rowFocused) c.brandSoft else Color.Transparent)
-                                    .then(
-                                        if (index < visibleMembers.lastIndex) {
-                                            Modifier.drawWithContent {
-                                                drawContent()
-                                                val w = 0.5.dp.toPx()
-                                                drawRect(c.gridLine, Offset(0f, size.height - w), Size(size.width, w))
-                                            }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
+                                    .background(rowBg)
+                                    // 每行底部都画下框线：只剩一行时也能和下方空白分开
+                                    .drawWithContent {
+                                        drawContent()
+                                        val w = 0.5.dp.toPx()
+                                        drawRect(c.gridLine, Offset(0f, size.height - w), Size(size.width, w))
+                                    }
                                     .pointerInput(member.id, period.dates, rowFocused) {
                                         detectTapGestures { position ->
                                             val scrollPx = dateScroll.value.toFloat()

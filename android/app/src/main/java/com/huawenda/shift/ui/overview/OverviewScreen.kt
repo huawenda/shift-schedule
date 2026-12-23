@@ -1,5 +1,9 @@
 package com.huawenda.shift.ui.overview
 
+import com.huawenda.shift.ui.theme.AppMotion
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -177,15 +181,24 @@ fun OverviewScreen(
         // 底栏下方窄条渐隐：露在悬浮胶囊下面的内容渐隐到画布色
         BottomBarBottomFade(Modifier.align(Alignment.BottomCenter))
 
-        if (notice != null) {
+        // 提示条淡入淡出；退出期间用最后一次文案占位，避免消失瞬间闪空
+        var lastNotice by remember { mutableStateOf("") }
+        val currentNotice = notice
+        LaunchedEffect(currentNotice) { if (currentNotice != null) lastNotice = currentNotice }
+        AnimatedVisibility(
+            visible = currentNotice != null,
+            enter = fadeIn(AppMotion.fadeFast),
+            exit = fadeOut(AppMotion.fadeFast),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = barInset + 8.dp),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = barInset + 8.dp),
                 shadowElevation = 4.dp,
             ) {
-                Text(notice!!, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                Text(lastNotice, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
 
